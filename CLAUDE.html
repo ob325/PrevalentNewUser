@@ -15,11 +15,11 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="articles/SingleStudy.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="articles/UsingWithCohortMethod.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/SingleStudy.html">Running a Single PNU Analysis</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/UsingWithCohortMethod.html">Using PrevalentNewUser with CohortMethod</a></li>
   </ul></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-news" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">News</button>
@@ -48,8 +48,8 @@
 <div class="section level2">
 <h2 id="what-this-package-does">What this package does<a class="anchor" aria-label="anchor" href="#what-this-package-does"></a></h2>
 <p><strong>PrevalentNewUser</strong> is an OHDSI HADES R package that implements the prevalent new-user (PNU) cohort design (Suissa, Moodie &amp; Dell’Aniello, <em>Pharmacoepidemiol Drug Saf</em> 2017;26(4):459–468) for data in the OMOP Common Data Model.</p>
-<p>It sits alongside <strong>CohortMethod</strong>, which remains the package for active-comparator new-user (ACNU) designs. PrevalentNewUser does <strong>not</strong> depend on CohortMethod at runtime.</p>
-<p>The package reuses lower-level HADES libraries: DatabaseConnector, SqlRender, FeatureExtraction, Andromeda, Cyclops, EmpiricalCalibration, ParallelLogger and ResultModelManager.</p>
+<p>It complements <strong>CohortMethod</strong>, which implements the active-comparator new-user (ACNU) design. PrevalentNewUser depends on CohortMethod at runtime: it builds the time-conditional exposure-set risk sets and fits the TCPS, then hands off to CohortMethod for covariate extraction, matching, balance, outcome models, and export.</p>
+<p>The package depends on: DatabaseConnector, SqlRender, CohortMethod, Cyclops, ParallelLogger.</p>
 </div>
 <div class="section level2">
 <h2 id="terms-used-throughout">Terms used throughout<a class="anchor" aria-label="anchor" href="#terms-used-throughout"></a></h2>
@@ -115,7 +115,7 @@ inst/csv/              Results data model specification
 tests/testthat/        testthat tests; Eunomia for database tests
 extras/                Not built into the package: plan, maintenance and simulation scripts
 vignettes/             User documentation</code></pre>
-<p>Planned R files, named after CohortMethod’s equivalents where one exists: <code>PrevalentNewUser.R</code> (package doc and imports), <code>SettingsObjects.R</code>, <code>ExposureSets.R</code>, <code>DataLoadingSaving.R</code>, <code>PnuData.R</code>, <code>Simulation.R</code>, <code>StudyPopulation.R</code>, <code>Tcps.R</code>, <code>Matching.R</code>, <code>Balance.R</code>, <code>OutcomeModels.R</code>, <code>Bootstrap.R</code>, <code>RunAnalyses.R</code>, <code>Calibration.R</code>, <code>Export.R</code>, <code>ResultsDataModel.R</code>, <code>HelperFunctions.R</code>.</p>
+<p>R files: <code>PrevalentNewUser.R</code> (package doc and imports), <code>SettingsObjects.R</code> (base class only), <code>ExposureSets.R</code>, <code>Tcps.R</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="where-side-effects-happen">Where side effects happen<a class="anchor" aria-label="anchor" href="#where-side-effects-happen"></a></h2>
@@ -124,7 +124,7 @@ vignettes/             User documentation</code></pre>
 <li>Functions that <strong>read or write files</strong> are named <code>save*()</code>, <code>load*()</code>, <code>export*()</code> or <code>write*()</code>, and take a file or folder argument.</li>
 <li>
 <code>run*()</code> functions orchestrate and may do all of the above.</li>
-<li>Everything else (settings, <code><a href="reference/createStudyPopulation.html">createStudyPopulation()</a></code>, matching, balance, model fitting on in-memory or Andromeda data) should not write to disk, the database, or global state. If such a function must modify an Andromeda object in place (Andromeda is a reference object), say so in its roxygen <code>@details</code> and in the step report.</li>
+<li>Everything else (settings, <code>createStudyPopulation()</code>, matching, balance, model fitting on in-memory or Andromeda data) should not write to disk, the database, or global state. If such a function must modify an Andromeda object in place (Andromeda is a reference object), say so in its roxygen <code>@details</code> and in the step report.</li>
 <li>Any function that uses random numbers takes a <code>seed</code> (in its settings object) and restores the caller’s RNG state on exit, using <code><a href="https://withr.r-lib.org/reference/with_seed.html" class="external-link">withr::with_seed()</a></code>.</li>
 </ul></div>
 <div class="section level2">
@@ -146,7 +146,6 @@ vignettes/             User documentation</code></pre>
 <li><p><strong>Messages and logging:</strong> <code><a href="https://rdrr.io/r/base/message.html" class="external-link">message()</a></code> for user-facing progress, <code><a href="https://ohdsi.github.io/ParallelLogger/reference/logInfo.html" class="external-link">ParallelLogger::logInfo()</a></code>, <code>logDebug()</code> and <code>logWarn()</code> inside <code>run*()</code> pipelines, as CohortMethod does. Don’t use <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> or <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> except in <code>print</code> methods.</p></li>
 <li><p><strong>Settings objects</strong> are R6 classes built on an <code>AbstractSerializableSettings</code> base class, copied and adapted from CohortMethod’s <code>R/SettingsObjects.R</code> (same organization and license). Each settings object has an exported <code>create*Args()</code> function, a <code>validate()</code> method using checkmate, and JSON round-tripping via <code>toJson()</code> and a <code>json</code> constructor argument.</p></li>
 <li><p><strong>Documentation:</strong> roxygen2 with markdown. Every exported function has <code>@param</code> for each argument, <code>@return</code>, <code>@details</code> where behaviour isn’t obvious, and an <code>@examples</code> block (wrapped in <code>\dontrun{}</code> if it needs a database). Cite papers in <code>@references</code>.</p></li>
-<li><p><strong>Data objects:</strong> <code>PnuData</code> is an S4 class that <code>contains = "CovariateData"</code>, following <code>CohortMethodData</code>.</p></li>
 <li><p>No <code><a href="https://rdrr.io/r/base/library.html" class="external-link">library()</a></code> or <code><a href="https://rdrr.io/r/base/library.html" class="external-link">require()</a></code> calls in <code>R/</code>. No <code>T</code>/<code>F</code>; use <code>TRUE</code>/<code>FALSE</code>. No <code><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd()</a></code>, <code><a href="https://rdrr.io/r/base/options.html" class="external-link">options()</a></code> changes without restoring them, or writes outside the user-supplied folders.</p></li>
 </ul></div>
 <div class="section level2">
@@ -165,13 +164,12 @@ vignettes/             User documentation</code></pre>
 <h2 id="testing">Testing<a class="anchor" aria-label="anchor" href="#testing"></a></h2>
 <ul><li>testthat (edition 3). Database tests use Eunomia, set up in <code>tests/testthat/setup.R</code> as in CohortMethod, and are skipped when Eunomia isn’t installed.</li>
 <li>Exposure-set logic is tested against a pure R reference implementation (<code><a href="reference/computeExposureSetsInR.html">computeExposureSetsInR()</a></code>, built in Phase 1) on small hand-built fixtures inserted into Eunomia with <code><a href="https://ohdsi.github.io/DatabaseConnector/reference/insertTable.html" class="external-link">DatabaseConnector::insertTable()</a></code>. The fixture from the pitch (six patients, switchers at months 4 and 9) must be one of them.</li>
-<li>Statistical steps are tested on data from <code><a href="reference/simulatePnuData.html">simulatePnuData()</a></code>, where the true effect is known.</li>
+<li>TCPS tests use <code><a href="https://ohdsi.github.io/CohortMethod/reference/simulateCohortMethodData.html" class="external-link">CohortMethod::simulateCohortMethodData()</a></code> with synthetic exposure sets added.</li>
 <li>Tests that take more than a few seconds go in <code>extras/</code> scripts, not in <code>tests/</code>.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="things-not-to-do">Things not to do<a class="anchor" aria-label="anchor" href="#things-not-to-do"></a></h2>
-<ul><li>Don’t add a runtime dependency on CohortMethod.</li>
-<li>Don’t copy large blocks of CohortMethod code without saying so in the step report. Small, attributed adaptations (like the settings base class) are fine; the license is the same.</li>
+<ul><li>Don’t copy large blocks of CohortMethod code without saying so in the step report. Small, attributed adaptations (like the settings base class) are fine; the license is the same.</li>
 <li>Don’t change the public API defined in the plan without raising it as an open question.</li>
 <li>Don’t commit.</li>
 </ul></div>

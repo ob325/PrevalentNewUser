@@ -15,11 +15,11 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/SingleStudy.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/UsingWithCohortMethod.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/SingleStudy.html">Running a Single PNU Analysis</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/UsingWithCohortMethod.html">Using PrevalentNewUser with CohortMethod</a></li>
   </ul></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-news" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">News</button>
@@ -42,9 +42,9 @@
     </div>
 
     <div class="section level2">
-      <h2 id="getting-data">Getting data<a class="anchor" aria-label="anchor" href="#getting-data"></a></h2>
+      <h2 id="exposure-sets">Exposure sets<a class="anchor" aria-label="anchor" href="#exposure-sets"></a></h2>
 
-      <div class="section-desc"><p>Functions for extracting cohorts, exposure sets, and covariates from a database in the OMOP Common Data Model.</p></div>
+      <div class="section-desc"><p>Build time-conditional exposure-set risk sets from cohorts in the OMOP CDM, and write the derived comparator cohort back to the cohort table.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -52,13 +52,6 @@
 
 
       <dl><dt>
-
-          <code><a href="getDbPnuData.html">getDbPnuData()</a></code>
-
-        </dt>
-        <dd>Load prevalent new-user study data from a database</dd>
-
-        <dt>
 
           <code><a href="getDbExposureSets.html">getDbExposureSets()</a></code>
 
@@ -67,42 +60,14 @@
 
         <dt>
 
-          <code><a href="savePnuData.html">savePnuData()</a></code>
+          <code><a href="writeComparatorCohort.html">writeComparatorCohort()</a></code>
 
         </dt>
-        <dd>Save a PnuData object to disk</dd>
-
-        <dt>
-
-          <code><a href="loadPnuData.html">loadPnuData()</a></code>
-
-        </dt>
-        <dd>Load a PnuData object from disk</dd>
-
-        <dt>
-
-          <code><a href="isPnuData.html">isPnuData()</a></code>
-
-        </dt>
-        <dd>Test whether an object is a PnuData instance</dd>
-
-        <dt>
-
-          <code><a href="PnuData-class.html">show(<i>&lt;PnuData&gt;</i>)</a></code>
-
-        </dt>
-        <dd>An S4 class for prevalent new-user study data</dd>
-
-        <dt>
-
-          <code><a href="summary-PnuData-method.html">summary(<i>&lt;PnuData&gt;</i>)</a></code>
-
-        </dt>
-        <dd>Summarise a PnuData object</dd>
+        <dd>Write PNU-derived comparator cohort rows to the cohort table</dd>
       </dl></div><div class="section level2">
-      <h2 id="simulation">Simulation<a class="anchor" aria-label="anchor" href="#simulation"></a></h2>
+      <h2 id="time-conditional-propensity-score">Time-conditional propensity score<a class="anchor" aria-label="anchor" href="#time-conditional-propensity-score"></a></h2>
 
-      <div class="section-desc"><p>Functions for generating synthetic PNU study populations with a known treatment effect, for testing and method development.</p></div>
+      <div class="section-desc"><p>Fit a conditional logistic regression (CLR) stratified by exposure set to produce a time-conditional propensity score (TCPS).</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -110,43 +75,6 @@
 
 
       <dl><dt>
-
-          <code><a href="createSimulationArgs.html">createSimulationArgs()</a></code>
-
-        </dt>
-        <dd>Create simulation arguments</dd>
-
-        <dt>
-
-          <code><a href="simulatePnuData.html">simulatePnuData()</a></code>
-
-        </dt>
-        <dd>Simulate a PnuData object with a known treatment effect</dd>
-      </dl></div><div class="section level2">
-      <h2 id="analysis-pipeline">Analysis pipeline<a class="anchor" aria-label="anchor" href="#analysis-pipeline"></a></h2>
-
-      <div class="section-desc"><p>Functions that implement the sequential steps of a PNU analysis.</p></div>
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="createStudyPopulationArgs.html">createStudyPopulationArgs()</a></code>
-
-        </dt>
-        <dd>Create study population arguments</dd>
-
-        <dt>
-
-          <code><a href="createStudyPopulation.html">createStudyPopulation()</a></code>
-
-        </dt>
-        <dd>Create a study population from a PnuData object</dd>
-
-        <dt>
 
           <code><a href="createTcpsArgs.html">createTcpsArgs()</a></code>
 
@@ -159,138 +87,6 @@
 
         </dt>
         <dd>Fit a time-conditional propensity score model</dd>
-
-        <dt>
-
-          <code><a href="createMatchingArgs.html">createMatchingArgs()</a></code>
-
-        </dt>
-        <dd>Create matching arguments</dd>
-
-        <dt>
-
-          <code><a href="matchOnTcps.html">matchOnTcps()</a></code>
-
-        </dt>
-        <dd>Match on the time-conditional propensity score</dd>
-
-        <dt>
-
-          <code><a href="createBalanceArgs.html">createBalanceArgs()</a></code>
-
-        </dt>
-        <dd>Create covariate balance arguments</dd>
-
-        <dt>
-
-          <code><a href="computeCovariateBalance.html">computeCovariateBalance()</a></code>
-
-        </dt>
-        <dd>Compute covariate balance before and after matching</dd>
-
-        <dt>
-
-          <code><a href="createOutcomeModelArgs.html">createOutcomeModelArgs()</a></code>
-
-        </dt>
-        <dd>Create outcome model arguments</dd>
-
-        <dt>
-
-          <code><a href="fitOutcomeModel.html">fitOutcomeModel()</a></code>
-
-        </dt>
-        <dd>Fit an outcome model on the matched population</dd>
-
-        <dt>
-
-          <code><a href="createBootstrapArgs.html">createBootstrapArgs()</a></code>
-
-        </dt>
-        <dd>Create bootstrap arguments</dd>
-
-        <dt>
-
-          <code><a href="bootstrapCi.html">bootstrapCi()</a></code>
-
-        </dt>
-        <dd>Bootstrap confidence intervals for the treatment effect</dd>
-      </dl></div><div class="section level2">
-      <h2 id="calibration">Calibration<a class="anchor" aria-label="anchor" href="#calibration"></a></h2>
-
-      <div class="section-desc"><p>Empirical calibration of p-values and confidence intervals using negative control outcomes.</p></div>
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="calibrateEstimates.html">calibrateEstimates()</a></code>
-
-        </dt>
-        <dd>Apply empirical calibration to study estimates</dd>
-      </dl></div><div class="section level2">
-      <h2 id="running-multiple-analyses">Running multiple analyses<a class="anchor" aria-label="anchor" href="#running-multiple-analyses"></a></h2>
-
-      <div class="section-desc"><p>Functions for running multiple analysis variants in a single call.</p></div>
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="createPnuCohortArgs.html">createPnuCohortArgs()</a></code>
-
-        </dt>
-        <dd>Create PNU cohort arguments</dd>
-
-        <dt>
-
-          <code><a href="createPnuAnalysisArgs.html">createPnuAnalysisArgs()</a></code>
-
-        </dt>
-        <dd>Create a PNU analysis specification</dd>
-
-        <dt>
-
-          <code><a href="runPnuAnalyses.html">runPnuAnalyses()</a></code>
-
-        </dt>
-        <dd>Run a list of prevalent new-user analyses</dd>
-      </dl></div><div class="section level2">
-      <h2 id="results-and-export">Results and export<a class="anchor" aria-label="anchor" href="#results-and-export"></a></h2>
-
-      <div class="section-desc"><p>Functions for exporting results to CSV and uploading to a results database compatible with Strategus and OhdsiShinyAppBuilder.</p></div>
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="exportToCsv.html">exportToCsv()</a></code>
-
-        </dt>
-        <dd>Export analysis results to CSV files</dd>
-
-        <dt>
-
-          <code><a href="createResultsDataModel.html">createResultsDataModel()</a></code>
-
-        </dt>
-        <dd>Create the PNU results data model in a database</dd>
-
-        <dt>
-
-          <code><a href="uploadResults.html">uploadResults()</a></code>
-
-        </dt>
-        <dd>Upload analysis results to a database</dd>
       </dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

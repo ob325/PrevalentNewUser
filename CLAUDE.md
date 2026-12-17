@@ -9,13 +9,14 @@ prevalent new-user (PNU) cohort design (Suissa, Moodie & Dell’Aniello,
 *Pharmacoepidemiol Drug Saf* 2017;26(4):459–468) for data in the OMOP
 Common Data Model.
 
-It sits alongside **CohortMethod**, which remains the package for
-active-comparator new-user (ACNU) designs. PrevalentNewUser does **not**
-depend on CohortMethod at runtime.
+It complements **CohortMethod**, which implements the active-comparator
+new-user (ACNU) design. PrevalentNewUser depends on CohortMethod at
+runtime: it builds the time-conditional exposure-set risk sets and fits
+the TCPS, then hands off to CohortMethod for covariate extraction,
+matching, balance, outcome models, and export.
 
-The package reuses lower-level HADES libraries: DatabaseConnector,
-SqlRender, FeatureExtraction, Andromeda, Cyclops, EmpiricalCalibration,
-ParallelLogger and ResultModelManager.
+The package depends on: DatabaseConnector, SqlRender, CohortMethod,
+Cyclops, ParallelLogger.
 
 ## Terms used throughout
 
@@ -93,13 +94,8 @@ missing), give a recommendation, and wait for an answer.
     extras/                Not built into the package: plan, maintenance and simulation scripts
     vignettes/             User documentation
 
-Planned R files, named after CohortMethod’s equivalents where one
-exists: `PrevalentNewUser.R` (package doc and imports),
-`SettingsObjects.R`, `ExposureSets.R`, `DataLoadingSaving.R`,
-`PnuData.R`, `Simulation.R`, `StudyPopulation.R`, `Tcps.R`,
-`Matching.R`, `Balance.R`, `OutcomeModels.R`, `Bootstrap.R`,
-`RunAnalyses.R`, `Calibration.R`, `Export.R`, `ResultsDataModel.R`,
-`HelperFunctions.R`.
+R files: `PrevalentNewUser.R` (package doc and imports),
+`SettingsObjects.R` (base class only), `ExposureSets.R`, `Tcps.R`.
 
 ## Where side effects happen
 
@@ -112,13 +108,11 @@ so a reader can tell at a glance where the outside world is touched:
 - Functions that **read or write files** are named `save*()`, `load*()`,
   `export*()` or `write*()`, and take a file or folder argument.
 - `run*()` functions orchestrate and may do all of the above.
-- Everything else (settings,
-  [`createStudyPopulation()`](https://ob325.github.io/PrevalentNewUser/reference/createStudyPopulation.md),
-  matching, balance, model fitting on in-memory or Andromeda data)
-  should not write to disk, the database, or global state. If such a
-  function must modify an Andromeda object in place (Andromeda is a
-  reference object), say so in its roxygen `@details` and in the step
-  report.
+- Everything else (settings, `createStudyPopulation()`, matching,
+  balance, model fitting on in-memory or Andromeda data) should not
+  write to disk, the database, or global state. If such a function must
+  modify an Andromeda object in place (Andromeda is a reference object),
+  say so in its roxygen `@details` and in the step report.
 - Any function that uses random numbers takes a `seed` (in its settings
   object) and restores the caller’s RNG state on exit, using
   [`withr::with_seed()`](https://withr.r-lib.org/reference/with_seed.html).
@@ -179,9 +173,6 @@ corresponding CohortMethod file and do what it does.
   isn’t obvious, and an `@examples` block (wrapped in `\dontrun{}` if it
   needs a database). Cite papers in `@references`.
 
-- **Data objects:** `PnuData` is an S4 class that
-  `contains = "CovariateData"`, following `CohortMethodData`.
-
 - No [`library()`](https://rdrr.io/r/base/library.html) or
   [`require()`](https://rdrr.io/r/base/library.html) calls in `R/`. No
   `T`/`F`; use `TRUE`/`FALSE`. No
@@ -230,15 +221,14 @@ Follow CohortMethod’s `inst/sql/*.sql` as the reference.
   [`DatabaseConnector::insertTable()`](https://ohdsi.github.io/DatabaseConnector/reference/insertTable.html).
   The fixture from the pitch (six patients, switchers at months 4 and 9)
   must be one of them.
-- Statistical steps are tested on data from
-  [`simulatePnuData()`](https://ob325.github.io/PrevalentNewUser/reference/simulatePnuData.md),
-  where the true effect is known.
+- TCPS tests use
+  [`CohortMethod::simulateCohortMethodData()`](https://ohdsi.github.io/CohortMethod/reference/simulateCohortMethodData.html)
+  with synthetic exposure sets added.
 - Tests that take more than a few seconds go in `extras/` scripts, not
   in `tests/`.
 
 ## Things not to do
 
-- Don’t add a runtime dependency on CohortMethod.
 - Don’t copy large blocks of CohortMethod code without saying so in the
   step report. Small, attributed adaptations (like the settings base
   class) are fine; the license is the same.

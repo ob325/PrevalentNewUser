@@ -15,11 +15,11 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/SingleStudy.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/UsingWithCohortMethod.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/SingleStudy.html">Running a Single PNU Analysis</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/UsingWithCohortMethod.html">Using PrevalentNewUser with CohortMethod</a></li>
   </ul></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-news" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">News</button>
@@ -49,39 +49,39 @@
 <h3 id="new-functions-0-0-1">New functions<a class="anchor" aria-label="anchor" href="#new-functions-0-0-1"></a></h3>
 <p><strong>Data</strong></p>
 <ul><li>
-<code><a href="../reference/createPnuCohortArgs.html">createPnuCohortArgs()</a></code> — specify target, comparator, and outcome cohort IDs</li>
+<code>createPnuCohortArgs()</code> — specify target, comparator, and outcome cohort IDs</li>
 <li>
-<code><a href="../reference/getDbPnuData.html">getDbPnuData()</a></code> — pull cohorts, covariates, and exposure sets from a CDM database</li>
+<code>getDbPnuData()</code> — pull cohorts, covariates, and exposure sets from a CDM database</li>
 <li>
-<code><a href="../reference/loadPnuData.html">loadPnuData()</a></code> / <code><a href="../reference/savePnuData.html">savePnuData()</a></code> — persist <code>PnuData</code> objects to disk</li>
+<code>loadPnuData()</code> / <code>savePnuData()</code> — persist <code>PnuData</code> objects to disk</li>
 </ul><p><strong>Simulation</strong></p>
 <ul><li>
-<code><a href="../reference/createSimulationArgs.html">createSimulationArgs()</a></code> / <code><a href="../reference/simulatePnuData.html">simulatePnuData()</a></code> — generate synthetic PNU data with a known true effect for testing and method development</li>
+<code>createSimulationArgs()</code> / <code>simulatePnuData()</code> — generate synthetic PNU data with a known true effect for testing and method development</li>
 </ul><p><strong>Pipeline</strong></p>
 <ul><li>
-<code><a href="../reference/createStudyPopulationArgs.html">createStudyPopulationArgs()</a></code> / <code><a href="../reference/createStudyPopulation.html">createStudyPopulation()</a></code> — apply eligibility criteria and define risk windows</li>
+<code>createStudyPopulationArgs()</code> / <code>createStudyPopulation()</code> — apply eligibility criteria and define risk windows</li>
 <li>
 <code><a href="../reference/createTcpsArgs.html">createTcpsArgs()</a></code> / <code><a href="../reference/fitTcps.html">fitTcps()</a></code> — estimate time-conditional propensity scores by conditional logistic regression (Cyclops)</li>
 <li>
-<code><a href="../reference/createMatchingArgs.html">createMatchingArgs()</a></code> / <code><a href="../reference/matchOnTcps.html">matchOnTcps()</a></code> — nearest-neighbour matching within exposure sets</li>
+<code>createMatchingArgs()</code> / <code>matchOnTcps()</code> — nearest-neighbour matching within exposure sets</li>
 <li>
-<code>createCovariateBalanceArgs()</code> / <code><a href="../reference/computeCovariateBalance.html">computeCovariateBalance()</a></code> — standardised mean differences before and after matching</li>
+<code>createCovariateBalanceArgs()</code> / <code>computeCovariateBalance()</code> — standardised mean differences before and after matching</li>
 <li>
-<code><a href="../reference/createOutcomeModelArgs.html">createOutcomeModelArgs()</a></code> / <code><a href="../reference/fitOutcomeModel.html">fitOutcomeModel()</a></code> — stratified Cox proportional-hazards model</li>
+<code>createOutcomeModelArgs()</code> / <code>fitOutcomeModel()</code> — stratified Cox proportional-hazards model</li>
 <li>
-<code><a href="../reference/createBootstrapArgs.html">createBootstrapArgs()</a></code> / <code><a href="../reference/bootstrapCi.html">bootstrapCi()</a></code> — stratum-resampling bootstrap confidence interval</li>
+<code>createBootstrapArgs()</code> / <code>bootstrapCi()</code> — stratum-resampling bootstrap confidence interval</li>
 </ul><p><strong>Orchestration &amp; calibration</strong></p>
 <ul><li>
-<code><a href="../reference/createPnuAnalysisArgs.html">createPnuAnalysisArgs()</a></code> / <code><a href="../reference/runPnuAnalyses.html">runPnuAnalyses()</a></code> — top-level orchestrator for multi-analysis studies</li>
+<code>createPnuAnalysisArgs()</code> / <code>runPnuAnalyses()</code> — top-level orchestrator for multi-analysis studies</li>
 <li>
-<code><a href="../reference/calibrateEstimates.html">calibrateEstimates()</a></code> — empirical calibration of p-values and confidence intervals using negative controls</li>
+<code>calibrateEstimates()</code> — empirical calibration of p-values and confidence intervals using negative controls</li>
 </ul><p><strong>Results</strong></p>
 <ul><li>
-<code><a href="../reference/createResultsDataModel.html">createResultsDataModel()</a></code> — create results tables in a database</li>
+<code>createResultsDataModel()</code> — create results tables in a database</li>
 <li>
-<code><a href="../reference/uploadResults.html">uploadResults()</a></code> — upload analysis results to the results tables</li>
+<code>uploadResults()</code> — upload analysis results to the results tables</li>
 <li>
-<code><a href="../reference/exportToCsv.html">exportToCsv()</a></code> — export results as flat CSV files for Strategus / Shiny aggregation</li>
+<code>exportToCsv()</code> — export results as flat CSV files for Strategus / Shiny aggregation</li>
 </ul></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

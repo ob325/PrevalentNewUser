@@ -15,7 +15,7 @@ getDbExposureSets(
   cohortDatabaseSchema,
   cohortTable,
   targetCohortId,
-  comparatorCohortId,
+  comparatorPoolCohortId,
   tempEmulationSchema = NULL,
   exposureSetDefinition = "time"
 )
@@ -37,11 +37,13 @@ getDbExposureSets(
 
 - targetCohortId:
 
-  (\`integer(1)\`) Cohort ID for treatment A.
+  (\`integer(1)\`) Cohort ID for treatment B (the switchers / new
+  treatment). Aligns with CohortMethod's \`targetId\` convention.
 
-- comparatorCohortId:
+- comparatorPoolCohortId:
 
-  (\`integer(1)\`) Cohort ID for treatment B (switchers).
+  (\`integer(1)\`) Cohort ID for treatment A (the reference treatment
+  pool from which comparators are drawn).
 
 - tempEmulationSchema:
 
@@ -60,6 +62,12 @@ A \[dplyr::tibble()\] with columns \`person_id\` (character),
 \`exposure_set\` (integer), \`index_date\` (Date), \`is_switcher\`
 (logical).
 
+## Details
+
+Observation-period eligibility is \*\*not\*\* checked here; that filter
+is applied by \`CohortMethod::createStudyPopulation()\` after the TCPS
+step.
+
 ## References
 
 Suissa S, Moodie EE, Dell'Aniello S. Prevalent new-user cohort designs
@@ -77,11 +85,11 @@ connectionDetails <- DatabaseConnector::createConnectionDetails(
 )
 conn <- DatabaseConnector::connect(connectionDetails)
 es <- getDbExposureSets(
-  connection = conn,
-  cohortDatabaseSchema = "main",
-  cohortTable = "cohort",
-  targetCohortId = 1L,
-  comparatorCohortId = 2L
+  connection             = conn,
+  cohortDatabaseSchema   = "main",
+  cohortTable            = "cohort",
+  targetCohortId         = 2L,  # B-starters (switchers)
+  comparatorPoolCohortId = 1L   # A-users (comparator pool)
 )
 DatabaseConnector::disconnect(conn)
 } # }

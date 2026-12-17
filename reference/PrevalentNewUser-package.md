@@ -2,18 +2,20 @@
 
 Implements the prevalent new-user (PNU) cohort design (Suissa et al.
 2017 [doi:10.1002/pds.4117](https://doi.org/10.1002/pds.4117) ) for data
-in the OMOP Common Data Model. The PNU design allows the reference
-treatment group to have already been exposed when index dates are
-defined, complementing CohortMethod which implements the
-active-comparator new-user design.
+in the OMOP Common Data Model. Builds time-conditional exposure-set risk
+sets and fits a time-conditional propensity score (TCPS) via conditional
+logistic regression. Downstream estimation (matching, balance, outcome
+models, export) is delegated to CohortMethod.
 
 ## See also
 
 Useful links:
 
-- <https://github.com/OHDSI/PrevalentNewUser>
+- <https://ob325.github.io/PrevalentNewUser>
 
-- Report bugs at <https://github.com/OHDSI/PrevalentNewUser/issues>
+- <https://github.com/ob325/PrevalentNewUser>
+
+- Report bugs at <https://github.com/ob325/PrevalentNewUser/issues>
 
 ## Author
 

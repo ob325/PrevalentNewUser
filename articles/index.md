@@ -1,6 +1,6 @@
 # Articles
 
-### Vignettes
+### All vignettes
 
-- [Running a Single PNU
-  Analysis](https://ob325.github.io/PrevalentNewUser/articles/SingleStudy.md):
+- [Using PrevalentNewUser with
+  CohortMethod](https://ob325.github.io/PrevalentNewUser/articles/UsingWithCohortMethod.md):

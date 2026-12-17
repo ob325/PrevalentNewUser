@@ -1,8 +1,8 @@
 # Compute exposure sets in pure R (reference implementation)
 
 Assigns every switcher and every eligible comparator to one or more
-exposure sets, returning a single data frame that the SQL implementation
-(Step 2.2) must reproduce exactly on the same input.
+exposure sets, returning a single data frame that
+\[getDbExposureSets()\] must reproduce exactly on the same input.
 
 \*\*Switchers\*\* are all persons present in \`treatmentB\`. Their
 exposure set is determined by their history of treatment A on the day

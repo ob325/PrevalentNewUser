@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Prevalent New-User Cohort Design for OMOP CDM Data">
-<meta name="description" content="Implements the prevalent new-user (PNU) cohort design (Suissa et al. 2017 &lt;doi:10.1002/pds.4117&gt;) for data in the OMOP Common Data Model. The PNU design allows the reference treatment group to have already been exposed when index dates are defined, complementing CohortMethod which implements the active-comparator new-user design.">
-<meta property="og:description" content="Implements the prevalent new-user (PNU) cohort design (Suissa et al. 2017 &lt;doi:10.1002/pds.4117&gt;) for data in the OMOP Common Data Model. The PNU design allows the reference treatment group to have already been exposed when index dates are defined, complementing CohortMethod which implements the active-comparator new-user design.">
+<meta name="description" content="Implements the prevalent new-user (PNU) cohort design (Suissa et al. 2017 &lt;doi:10.1002/pds.4117&gt;) for data in the OMOP Common Data Model. Builds time-conditional exposure-set risk sets and fits a time-conditional propensity score (TCPS) via conditional logistic regression. Downstream estimation (matching, balance, outcome models, export) is delegated to CohortMethod.">
+<meta property="og:description" content="Implements the prevalent new-user (PNU) cohort design (Suissa et al. 2017 &lt;doi:10.1002/pds.4117&gt;) for data in the OMOP Common Data Model. Builds time-conditional exposure-set risk sets and fits a time-conditional propensity score (TCPS) via conditional logistic regression. Downstream estimation (matching, balance, outcome models, export) is delegated to CohortMethod.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -30,12 +30,12 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="articles/SingleStudy.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/UsingWithCohortMethod.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/SingleStudy.html">Running a Single PNU Analysis</a></li>
+<li><a class="dropdown-item" href="articles/UsingWithCohortMethod.html">Using PrevalentNewUser with CohortMethod</a></li>
   </ul>
 </li>
 <li class="nav-item dropdown">
@@ -72,8 +72,7 @@
 </h2>
 <p><code>PrevalentNewUser</code> is an R package that implements the <strong>prevalent new-user (PNU) cohort design</strong> for observational studies using data mapped to the <a href="https://ohdsi.github.io/CommonDataModel/" class="external-link">OMOP Common Data Model</a>.</p>
 <p>The PNU design, introduced by Suissa, Moodie &amp; Dell’Aniello (2017), extends the classic active-comparator new-user (ACNU) design to situations where the <strong>comparator group has already been on the reference treatment</strong> when the index date is defined. This is common in pharmacoepidemiology: you want to compare patients who <em>switch</em> from drug A to drug B against patients who <em>stay</em> on drug A, conditioning on how long each group had been on A before the switch.</p>
-<p><code>PrevalentNewUser</code> sits alongside <a href="https://github.com/OHDSI/CohortMethod" class="external-link">CohortMethod</a>, which implements the ACNU design. The two packages are complementary: ACNU is appropriate when treatment-naive patients are available in sufficient numbers; PNU is appropriate when the population of interest consists primarily of patients who switch after a period of established therapy.</p>
-<p>Full documentation is available at the <a href="https://ob325.github.io/PrevalentNewUser/">pkgdown site</a>, including a <a href="https://ob325.github.io/PrevalentNewUser/articles/SingleStudy.html">vignette walking through a complete single-study analysis</a>.</p>
+<p><code>PrevalentNewUser</code> is a focused complement to <a href="https://github.com/OHDSI/CohortMethod" class="external-link">CohortMethod</a>. It handles the two steps unique to the PNU design — building time-conditional exposure-set risk sets and fitting the time-conditional propensity score (TCPS) — and then hands off a fully-scored population to CohortMethod for covariate extraction, matching, balance diagnostics, outcome modelling, and export.</p>
 <hr>
 </div>
 <div class="section level2">
@@ -158,52 +157,63 @@
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ob325.github.io/PrevalentNewUser">PrevalentNewUser</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 1. Describe the cohorts and study options</span></span>
-<span><span class="va">cohortArgs</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/createPnuCohortArgs.html">createPnuCohortArgs</a></span><span class="op">(</span></span>
-<span>  targetCohortId     <span class="op">=</span> <span class="fl">1</span>,   <span class="co"># treatment A cohort</span></span>
-<span>  comparatorCohortId <span class="op">=</span> <span class="fl">2</span>,   <span class="co"># treatment B / switcher cohort</span></span>
-<span>  outcomeCohortId    <span class="op">=</span> <span class="fl">3</span>,   <span class="co"># outcome cohort</span></span>
-<span>  washoutPeriod      <span class="op">=</span> <span class="fl">365</span>  <span class="co"># days of prior observation required</span></span>
+<span><span class="co"># 1. Build exposure sets (PNU) ------------------------------------------------</span></span>
+<span><span class="va">exposureSets</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/getDbExposureSets.html">getDbExposureSets</a></span><span class="op">(</span></span>
+<span>  connection             <span class="op">=</span> <span class="va">connection</span>,</span>
+<span>  cohortDatabaseSchema   <span class="op">=</span> <span class="st">"results"</span>,</span>
+<span>  cohortTable            <span class="op">=</span> <span class="st">"cohort"</span>,</span>
+<span>  targetCohortId         <span class="op">=</span> <span class="fl">2L</span>,   <span class="co"># B-starters (switchers)</span></span>
+<span>  comparatorPoolCohortId <span class="op">=</span> <span class="fl">1L</span>,   <span class="co"># all A-users (pool)</span></span>
+<span>  exposureSetDefinition  <span class="op">=</span> <span class="st">"time"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 2. Connect to your CDM</span></span>
-<span><span class="va">connectionDetails</span> <span class="op">&lt;-</span> <span class="fu">DatabaseConnector</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/DatabaseConnector/reference/createConnectionDetails.html" class="external-link">createConnectionDetails</a></span><span class="op">(</span></span>
-<span>  dbms     <span class="op">=</span> <span class="st">"postgresql"</span>,</span>
-<span>  server   <span class="op">=</span> <span class="st">"myserver/mydb"</span>,</span>
-<span>  user     <span class="op">=</span> <span class="st">"user"</span>,</span>
-<span>  password <span class="op">=</span> <span class="st">"password"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 3. Pull data (including covariates and exposure sets)</span></span>
-<span><span class="va">covariateSettings</span> <span class="op">&lt;-</span> <span class="fu">FeatureExtraction</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/FeatureExtraction/man/createDefaultCovariateSettings.html" class="external-link">createDefaultCovariateSettings</a></span><span class="op">(</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">pnuData</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/getDbPnuData.html">getDbPnuData</a></span><span class="op">(</span></span>
-<span>  connectionDetails    <span class="op">=</span> <span class="va">connectionDetails</span>,</span>
-<span>  cdmDatabaseSchema    <span class="op">=</span> <span class="st">"cdm"</span>,</span>
+<span><span class="co"># 2. Write comparator cohort to cohort table (PNU) ----------------------------</span></span>
+<span><span class="fu"><a href="reference/writeComparatorCohort.html">writeComparatorCohort</a></span><span class="op">(</span></span>
+<span>  connection           <span class="op">=</span> <span class="va">connection</span>,</span>
 <span>  cohortDatabaseSchema <span class="op">=</span> <span class="st">"results"</span>,</span>
 <span>  cohortTable          <span class="op">=</span> <span class="st">"cohort"</span>,</span>
-<span>  pnuCohortArgs        <span class="op">=</span> <span class="va">cohortArgs</span>,</span>
-<span>  covariateSettings    <span class="op">=</span> <span class="va">covariateSettings</span></span>
+<span>  exposureSets         <span class="op">=</span> <span class="va">exposureSets</span>,</span>
+<span>  comparatorCohortId   <span class="op">=</span> <span class="fl">9999L</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 4. Build the study population (modifies pnuData in place)</span></span>
-<span><span class="va">spArgs</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/createStudyPopulationArgs.html">createStudyPopulationArgs</a></span><span class="op">(</span></span>
-<span>  outcomeId       <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>  riskWindowStart <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  riskWindowEnd   <span class="op">=</span> <span class="fl">365</span>,</span>
-<span>  endAnchor       <span class="op">=</span> <span class="st">"cohort start"</span></span>
+<span><span class="co"># 3. Load CohortMethodData (CohortMethod) -------------------------------------</span></span>
+<span><span class="va">cmData</span> <span class="op">&lt;-</span> <span class="fu">CohortMethod</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/CohortMethod/reference/getDbCohortMethodData.html" class="external-link">getDbCohortMethodData</a></span><span class="op">(</span></span>
+<span>  connectionDetails    <span class="op">=</span> <span class="va">connectionDetails</span>,</span>
+<span>  cdmDatabaseSchema    <span class="op">=</span> <span class="st">"cdm"</span>,</span>
+<span>  targetId             <span class="op">=</span> <span class="fl">2L</span>,</span>
+<span>  comparatorId         <span class="op">=</span> <span class="fl">9999L</span>,</span>
+<span>  covariateSettings    <span class="op">=</span> <span class="fu">FeatureExtraction</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/FeatureExtraction/man/createDefaultCovariateSettings.html" class="external-link">createDefaultCovariateSettings</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">pnuData</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/createStudyPopulation.html">createStudyPopulation</a></span><span class="op">(</span><span class="va">pnuData</span>, <span class="va">spArgs</span><span class="op">)</span></span>
-<span><span class="va">pop</span>     <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="va">pnuData</span><span class="op">$</span><span class="va">studyPopulation</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 5. Fit TCPS, match, and estimate</span></span>
-<span><span class="va">pop</span>     <span class="op">&lt;-</span> <span class="fu"><a href="reference/fitTcps.html">fitTcps</a></span><span class="op">(</span><span class="va">pop</span>, <span class="va">pnuData</span>, <span class="fu"><a href="reference/createTcpsArgs.html">createTcpsArgs</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">matched</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/matchOnTcps.html">matchOnTcps</a></span><span class="op">(</span><span class="va">pop</span>, <span class="fu"><a href="reference/createMatchingArgs.html">createMatchingArgs</a></span><span class="op">(</span>maxRatio <span class="op">=</span> <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">result</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/fitOutcomeModel.html">fitOutcomeModel</a></span><span class="op">(</span><span class="va">matched</span>, <span class="va">pnuData</span>, <span class="fu"><a href="reference/createOutcomeModelArgs.html">createOutcomeModelArgs</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># 4. Create study population (CohortMethod) -----------------------------------</span></span>
+<span><span class="va">population</span> <span class="op">&lt;-</span> <span class="fu">CohortMethod</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/CohortMethod/reference/createStudyPopulation.html" class="external-link">createStudyPopulation</a></span><span class="op">(</span></span>
+<span>  cohortMethodData <span class="op">=</span> <span class="va">cmData</span>,</span>
+<span>  outcomeId        <span class="op">=</span> <span class="fl">3L</span>,</span>
+<span>  riskWindowStart  <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  riskWindowEnd    <span class="op">=</span> <span class="fl">365</span>,</span>
+<span>  endAnchor        <span class="op">=</span> <span class="st">"cohort start"</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">logRr</span><span class="op">)</span>   <span class="co"># hazard ratio</span></span>
-<span><span class="va">result</span><span class="op">$</span><span class="va">ci95Lb</span></span>
-<span><span class="va">result</span><span class="op">$</span><span class="va">ci95Ub</span></span></code></pre></div>
+<span><span class="co"># 5. Fit TCPS (PNU) -----------------------------------------------------------</span></span>
+<span><span class="va">population</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fitTcps.html">fitTcps</a></span><span class="op">(</span></span>
+<span>  population      <span class="op">=</span> <span class="va">population</span>,</span>
+<span>  cohortMethodData <span class="op">=</span> <span class="va">cmData</span>,</span>
+<span>  exposureSets    <span class="op">=</span> <span class="va">exposureSets</span>,</span>
+<span>  tcpsArgs        <span class="op">=</span> <span class="fu"><a href="reference/createTcpsArgs.html">createTcpsArgs</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># 6. Everything downstream (CohortMethod) ------------------------------------</span></span>
+<span><span class="va">population</span> <span class="op">&lt;-</span> <span class="fu">CohortMethod</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/CohortMethod/reference/matchOnPs.html" class="external-link">matchOnPs</a></span><span class="op">(</span><span class="va">population</span>, maxRatio <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="va">balance</span>    <span class="op">&lt;-</span> <span class="fu">CohortMethod</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/CohortMethod/reference/computeCovariateBalance.html" class="external-link">computeCovariateBalance</a></span><span class="op">(</span><span class="va">population</span>, <span class="va">cmData</span><span class="op">)</span></span>
+<span><span class="va">model</span>      <span class="op">&lt;-</span> <span class="fu">CohortMethod</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/CohortMethod/reference/fitOutcomeModel.html" class="external-link">fitOutcomeModel</a></span><span class="op">(</span></span>
+<span>  population       <span class="op">=</span> <span class="va">population</span>,</span>
+<span>  cohortMethodData <span class="op">=</span> <span class="va">cmData</span>,</span>
+<span>  modelType        <span class="op">=</span> <span class="st">"cox"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">model</span><span class="op">$</span><span class="va">logRr</span><span class="op">)</span>   <span class="co"># hazard ratio</span></span>
+<span><span class="va">model</span><span class="op">$</span><span class="va">ci95Lb</span></span>
+<span><span class="va">model</span><span class="op">$</span><span class="va">ci95Ub</span></span></code></pre></div>
 <hr>
 </div>
 <div class="section level2">
@@ -237,14 +247,19 @@
 <td>TCPS (conditional logistic, stratified by exposure set)</td>
 </tr>
 <tr>
-<td>Exposure set 0 result</td>
-<td>Native</td>
-<td>Equivalent to CohortMethod (tested)</td>
+<td>Covariate extraction</td>
+<td>Yes</td>
+<td>Delegated to CohortMethod</td>
+</tr>
+<tr>
+<td>Matching, balance, outcome models</td>
+<td>Yes</td>
+<td>Delegated to CohortMethod</td>
 </tr>
 <tr>
 <td>Runtime dependency on the other</td>
 <td>—</td>
-<td>No</td>
+<td>Yes (CohortMethod)</td>
 </tr>
 </tbody>
 </table>

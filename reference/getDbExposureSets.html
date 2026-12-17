@@ -21,11 +21,11 @@ applied in [createStudyPopulation()]."></head><body>
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/SingleStudy.html">Get started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/UsingWithCohortMethod.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/SingleStudy.html">Running a Single PNU Analysis</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/UsingWithCohortMethod.html">Using PrevalentNewUser with CohortMethod</a></li>
   </ul></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-news" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">News</button>
@@ -63,7 +63,7 @@ applied in [createStudyPopulation()].</p>
 <span>  <span class="va">cohortDatabaseSchema</span>,</span>
 <span>  <span class="va">cohortTable</span>,</span>
 <span>  <span class="va">targetCohortId</span>,</span>
-<span>  <span class="va">comparatorCohortId</span>,</span>
+<span>  <span class="va">comparatorPoolCohortId</span>,</span>
 <span>  tempEmulationSchema <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  exposureSetDefinition <span class="op">=</span> <span class="st">"time"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -86,11 +86,14 @@ applied in [createStudyPopulation()].</p>
 
 
 <dt id="arg-targetcohortid">targetCohortId<a class="anchor" aria-label="anchor" href="#arg-targetcohortid"></a></dt>
-<dd><p>(`integer(1)`) Cohort ID for treatment A.</p></dd>
+<dd><p>(`integer(1)`) Cohort ID for treatment B (the
+switchers / new treatment). Aligns with CohortMethod's `targetId`
+convention.</p></dd>
 
 
-<dt id="arg-comparatorcohortid">comparatorCohortId<a class="anchor" aria-label="anchor" href="#arg-comparatorcohortid"></a></dt>
-<dd><p>(`integer(1)`) Cohort ID for treatment B (switchers).</p></dd>
+<dt id="arg-comparatorpoolcohortid">comparatorPoolCohortId<a class="anchor" aria-label="anchor" href="#arg-comparatorpoolcohortid"></a></dt>
+<dd><p>(`integer(1)`) Cohort ID for treatment A
+(the reference treatment pool from which comparators are drawn).</p></dd>
 
 
 <dt id="arg-tempemulationschema">tempEmulationSchema<a class="anchor" aria-label="anchor" href="#arg-tempemulationschema"></a></dt>
@@ -110,6 +113,11 @@ Default: `"time"`.</p></dd>
   `exposure_set` (integer), `index_date` (Date), `is_switcher` (logical).</p>
     </div>
     <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Observation-period eligibility is **not** checked here; that filter is
+applied by `CohortMethod::createStudyPopulation()` after the TCPS step.</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Suissa S, Moodie EE, Dell'Aniello S. Prevalent new-user cohort designs for
 comparative drug effect studies by time-conditional propensity scores.
@@ -125,11 +133,11 @@ comparative drug effect studies by time-conditional propensity scores.
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu">DatabaseConnector</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/DatabaseConnector/reference/connect.html" class="external-link">connect</a></span><span class="op">(</span><span class="va">connectionDetails</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu">getDbExposureSets</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  connection <span class="op">=</span> <span class="va">conn</span>,</span></span>
-<span class="r-in"><span>  cohortDatabaseSchema <span class="op">=</span> <span class="st">"main"</span>,</span></span>
-<span class="r-in"><span>  cohortTable <span class="op">=</span> <span class="st">"cohort"</span>,</span></span>
-<span class="r-in"><span>  targetCohortId <span class="op">=</span> <span class="fl">1L</span>,</span></span>
-<span class="r-in"><span>  comparatorCohortId <span class="op">=</span> <span class="fl">2L</span></span></span>
+<span class="r-in"><span>  connection             <span class="op">=</span> <span class="va">conn</span>,</span></span>
+<span class="r-in"><span>  cohortDatabaseSchema   <span class="op">=</span> <span class="st">"main"</span>,</span></span>
+<span class="r-in"><span>  cohortTable            <span class="op">=</span> <span class="st">"cohort"</span>,</span></span>
+<span class="r-in"><span>  targetCohortId         <span class="op">=</span> <span class="fl">2L</span>,  <span class="co"># B-starters (switchers)</span></span></span>
+<span class="r-in"><span>  comparatorPoolCohortId <span class="op">=</span> <span class="fl">1L</span>   <span class="co"># A-users (comparator pool)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">DatabaseConnector</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/DatabaseConnector/reference/disconnect.html" class="external-link">disconnect</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
