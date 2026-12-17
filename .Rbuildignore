@@ -1,10 +1,12 @@
 ^.*\.Rproj$
+^\.\#
 ^\.Rproj\.user$
 ^extras$
 ^\.git$
 ^\.github$
 ^CLAUDE\.md$
 ^\.agent-shell$
+^\.claude$
 ^README\.md$
 ^_pkgdown\.yml$
 ^vignettes/SingleStudy\.qmd$

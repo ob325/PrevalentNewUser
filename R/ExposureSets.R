@@ -63,8 +63,8 @@
 #'
 #' @description
 #' Assigns every switcher and every eligible comparator to one or more
-#' exposure sets, returning a single data frame that the SQL implementation
-#' (Step 2.2) must reproduce exactly on the same input.
+#' exposure sets, returning a single data frame that [getDbExposureSets()]
+#' must reproduce exactly on the same input.
 #'
 #' **Switchers** are all persons present in `treatmentB`. Their exposure set
 #' is determined by their history of treatment A on the day they started B.
@@ -241,8 +241,11 @@ computeExposureSetsInR <- function(treatmentA,
 #' @param connection A `DatabaseConnector` connection object.
 #' @param cohortDatabaseSchema Schema name that contains `cohortTable`.
 #' @param cohortTable Name of the cohort table (without schema prefix).
-#' @param targetCohortId (`integer(1)`) Cohort ID for treatment A.
-#' @param comparatorCohortId (`integer(1)`) Cohort ID for treatment B (switchers).
+#' @param targetCohortId (`integer(1)`) Cohort ID for treatment B (the
+#'   switchers / new treatment). Aligns with CohortMethod's `targetId`
+#'   convention.
+#' @param comparatorPoolCohortId (`integer(1)`) Cohort ID for treatment A
+#'   (the reference treatment pool from which comparators are drawn).
 #' @param tempEmulationSchema Schema for temp-table emulation on databases that
 #'   do not support native temp tables (e.g. Oracle, BigQuery). Pass `NULL`
 #'   on supported databases.
@@ -251,6 +254,10 @@ computeExposureSetsInR <- function(treatmentA,
 #'
 #' @return A [dplyr::tibble()] with columns `person_id` (character),
 #'   `exposure_set` (integer), `index_date` (Date), `is_switcher` (logical).
+#'
+#' @details
+#' Observation-period eligibility is **not** checked here; that filter is
+#' applied by `CohortMethod::createStudyPopulation()` after the TCPS step.
 #'
 #' @references
 #' Suissa S, Moodie EE, Dell'Aniello S. Prevalent new-user cohort designs for
@@ -265,11 +272,11 @@ computeExposureSetsInR <- function(treatmentA,
 #' )
 #' conn <- DatabaseConnector::connect(connectionDetails)
 #' es <- getDbExposureSets(
-#'   connection = conn,
-#'   cohortDatabaseSchema = "main",
-#'   cohortTable = "cohort",
-#'   targetCohortId = 1L,
-#'   comparatorCohortId = 2L
+#'   connection             = conn,
+#'   cohortDatabaseSchema   = "main",
+#'   cohortTable            = "cohort",
+#'   targetCohortId         = 2L,  # B-starters (switchers)
+#'   comparatorPoolCohortId = 1L   # A-users (comparator pool)
 #' )
 #' DatabaseConnector::disconnect(conn)
 #' }
@@ -279,7 +286,7 @@ getDbExposureSets <- function(connection,
                                cohortDatabaseSchema,
                                cohortTable,
                                targetCohortId,
-                               comparatorCohortId,
+                               comparatorPoolCohortId,
                                tempEmulationSchema = NULL,
                                exposureSetDefinition = "time") {
   errorMessages <- checkmate::makeAssertCollection()
@@ -287,7 +294,7 @@ getDbExposureSets <- function(connection,
   checkmate::assertCharacter(cohortDatabaseSchema, len = 1, add = errorMessages)
   checkmate::assertCharacter(cohortTable, len = 1, add = errorMessages)
   checkmate::assertInt(targetCohortId, lower = 1, add = errorMessages)
-  checkmate::assertInt(comparatorCohortId, lower = 1, add = errorMessages)
+  checkmate::assertInt(comparatorPoolCohortId, lower = 1, add = errorMessages)
   checkmate::assertCharacter(tempEmulationSchema, len = 1, null.ok = TRUE, add = errorMessages)
   checkmate::assertChoice(exposureSetDefinition, c("time", "fills"), add = errorMessages)
   checkmate::reportAssertions(collection = errorMessages)
@@ -314,7 +321,7 @@ getDbExposureSets <- function(connection,
     cohort_database_schema = cohortDatabaseSchema,
     cohort_table = cohortTable,
     target_cohort_id = targetCohortId,
-    comparator_cohort_id = comparatorCohortId,
+    comparator_pool_cohort_id = comparatorPoolCohortId,
     exposure_set_definition = exposureSetDefinition
   )
   DatabaseConnector::executeSql(connection, sql, progressBar = FALSE,
@@ -339,4 +346,134 @@ getDbExposureSets <- function(connection,
     index_date   = as.Date(result$INDEX_DATE),
     is_switcher  = as.logical(result$IS_SWITCHER)
   )
+}
+
+# ---- writeComparatorCohort -----------------------------------------------
+
+#' Write PNU-derived comparator cohort rows to the cohort table
+#'
+#' @description
+#' Inserts one row per comparator-exposure-set pair (from the tibble returned
+#' by [getDbExposureSets()]) into the cohort table, tagged with
+#' `comparatorCohortId`. After this call, `CohortMethod::getDbCohortMethodData()`
+#' can load the target (switcher) cohort and this comparator cohort together.
+#'
+#' A person who is eligible as a comparator in multiple exposure sets receives
+#' one row per set, each with a different `cohort_start_date` (their
+#' exposure-set-specific index date). CohortMethod assigns distinct `rowId`
+#' values to each row, which [fitTcps()] uses to associate each row with its
+#' exposure set.
+#'
+#' Any pre-existing rows with `cohort_definition_id = comparatorCohortId` are
+#' deleted before the new rows are inserted, so the function is safe to call
+#' repeatedly.
+#'
+#' @details
+#' `cohort_end_date` is set to `index_date + 36500` days (~100 years) as an
+#' open-ended placeholder. CohortMethod censors follow-up at the CDM observation
+#' period end date when building the study population, so this placeholder does
+#' not inflate follow-up time.
+#'
+#' @param connection A `DatabaseConnector` connection object.
+#' @param cohortDatabaseSchema Schema name that contains `cohortTable`.
+#' @param cohortTable Name of the cohort table (without schema prefix).
+#' @param exposureSets Tibble returned by [getDbExposureSets()]. Must contain
+#'   columns `person_id`, `exposure_set`, `index_date`, `is_switcher`.
+#' @param comparatorCohortId (`integer(1)`) Cohort definition ID to assign to
+#'   the written comparator rows. Must not already be in use for another cohort.
+#' @param tempEmulationSchema Schema for temp-table emulation. Pass `NULL` on
+#'   databases that support native temp tables.
+#'
+#' @return Invisibly, the number of rows written.
+#'
+#' @seealso [getDbExposureSets()], [fitTcps()]
+#'
+#' @references
+#' Suissa S, Moodie EE, Dell'Aniello S. Prevalent new-user cohort designs for
+#' comparative drug effect studies by time-conditional propensity scores.
+#' *Pharmacoepidemiol Drug Saf* 2017;26(4):459-468. \doi{10.1002/pds.4117}
+#'
+#' @examples
+#' \dontrun{
+#' exposureSets <- getDbExposureSets(
+#'   connection             = conn,
+#'   cohortDatabaseSchema   = "scratch",
+#'   cohortTable            = "cohort",
+#'   targetCohortId         = 2L,
+#'   comparatorPoolCohortId = 1L
+#' )
+#' writeComparatorCohort(
+#'   connection           = conn,
+#'   cohortDatabaseSchema = "scratch",
+#'   cohortTable          = "cohort",
+#'   exposureSets         = exposureSets,
+#'   comparatorCohortId   = 9999L
+#' )
+#' }
+#'
+#' @export
+writeComparatorCohort <- function(connection,
+                                   cohortDatabaseSchema,
+                                   cohortTable,
+                                   exposureSets,
+                                   comparatorCohortId,
+                                   tempEmulationSchema = NULL) {
+  errorMessages <- checkmate::makeAssertCollection()
+  checkmate::assertClass(connection, "DatabaseConnectorConnection", add = errorMessages)
+  checkmate::assertCharacter(cohortDatabaseSchema, len = 1, add = errorMessages)
+  checkmate::assertCharacter(cohortTable, len = 1, add = errorMessages)
+  checkmate::assertDataFrame(exposureSets, add = errorMessages)
+  checkmate::assertNames(
+    names(exposureSets),
+    must.include = c("person_id", "exposure_set", "index_date", "is_switcher"),
+    add = errorMessages
+  )
+  checkmate::assertInt(comparatorCohortId, lower = 1, add = errorMessages)
+  checkmate::assertCharacter(tempEmulationSchema, len = 1, null.ok = TRUE, add = errorMessages)
+  checkmate::reportAssertions(collection = errorMessages)
+
+  comparators <- exposureSets[!exposureSets$is_switcher, ]
+
+  if (nrow(comparators) == 0L) {
+    message("No comparator rows in exposureSets; nothing written.")
+    return(invisible(0L))
+  }
+
+  cohortRows <- data.frame(
+    cohort_definition_id = as.integer(comparatorCohortId),
+    subject_id           = as.integer(comparators$person_id),
+    cohort_start_date    = as.Date(comparators$index_date),
+    cohort_end_date      = as.Date(comparators$index_date) + 36500L,
+    stringsAsFactors     = FALSE
+  )
+
+  # Delete any pre-existing rows for this cohort ID before inserting
+  deleteSql <- SqlRender::translate(
+    SqlRender::render(
+      "DELETE FROM @cohort_database_schema.@cohort_table
+       WHERE cohort_definition_id = @comparator_cohort_id;",
+      cohort_database_schema = cohortDatabaseSchema,
+      cohort_table           = cohortTable,
+      comparator_cohort_id   = comparatorCohortId
+    ),
+    targetDialect       = connection@dbms,
+    tempEmulationSchema = tempEmulationSchema
+  )
+  DatabaseConnector::executeSql(connection, deleteSql,
+                                progressBar = FALSE, reportOverallTime = FALSE)
+
+  DatabaseConnector::insertTable(
+    connection        = connection,
+    databaseSchema    = cohortDatabaseSchema,
+    tableName         = cohortTable,
+    data              = cohortRows,
+    createTable       = FALSE,
+    dropTableIfExists = FALSE
+  )
+
+  ParallelLogger::logInfo(sprintf(
+    "Wrote %d comparator rows to %s.%s as cohort_definition_id = %d",
+    nrow(cohortRows), cohortDatabaseSchema, cohortTable, comparatorCohortId
+  ))
+  invisible(nrow(cohortRows))
 }

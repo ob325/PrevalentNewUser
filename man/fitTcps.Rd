@@ -4,54 +4,52 @@
 \alias{fitTcps}
 \title{Fit a time-conditional propensity score model}
 \usage{
-fitTcps(population, pnuData, tcpsArgs)
+fitTcps(population, cohortMethodData, exposureSets, tcpsArgs)
 }
 \arguments{
-\item{population}{A data frame from `dplyr::collect(pnuData$studyPopulation)`.
-Must contain columns `row_id`, `exposure_set_id`, and `treatment`.}
+\item{population}{Data frame from `CohortMethod::createStudyPopulation()`.
+Must contain columns `rowId`, `subjectId`, `cohortStartDate`, `treatment`.}
 
-\item{pnuData}{A [PnuData] object providing the `covariates` and
-`covariateRef` tables.}
+\item{cohortMethodData}{A `CohortMethodData` object from
+`CohortMethod::getDbCohortMethodData()`, providing covariates for the CLR.}
+
+\item{exposureSets}{Tibble from [getDbExposureSets()] with columns
+`person_id`, `exposure_set`, `index_date`, `is_switcher`.}
 
 \item{tcpsArgs}{A `TcpsArgs` object from [createTcpsArgs()].}
 }
 \value{
-`population` with an additional `propensityScore` column
-  (`numeric`, range \[0, 1\]).
+`population` with an additional `propensityScore` column.
 }
 \description{
-Fits a conditional logistic regression (CLR) stratified by `exposure_set_id`
-using Cyclops. The model estimates P(switch | covariates) — the probability
-that a person switched to treatment B given their covariate history,
-conditional on when they started treatment A.
+Fits a conditional logistic regression (CLR) stratified by exposure set
+using Cyclops. The exposure-set membership for each row is derived by
+joining `population` with `exposureSets` on
+(`subjectId`, `cohortStartDate`).
 
-The returned data frame has the same rows as `population` plus a
-`propensityScore` column containing P(treatment = 1 | covariates) estimated
-from the linear predictor: `ps = 1 / (1 + exp(-β'x))`. Persons whose
-`row_id` was downsampled out of the fitting step receive `NA`.
+The returned data frame is identical to `population` with an added
+`propensityScore` column (P(treatment = 1 | covariates) in \[0, 1\]).
+It can be passed directly to `CohortMethod::matchOnPs()`.
+
+`propensityScore` is `NA` for persons whose (`subjectId`,
+`cohortStartDate`) combination is not found in `exposureSets`, and for
+persons removed by optional downsampling.
 }
 \details{
 **No covariates** When the covariate table (after filtering) is empty, no
-model is fit; all persons receive `propensityScore = 0.5` and a message is
-issued.
+model is fit; all persons receive `propensityScore = 0.5`.
 
 **Default prior** A Laplace (LASSO) prior with 10-fold cross-validation is
-used when `tcpsArgs$prior` is `NULL`. A default Cyclops control (silent,
-`cvType = "auto"`) is used when `tcpsArgs$control` is `NULL`.
+used when `tcpsArgs$prior` is `NULL`.
 }
 \examples{
 \dontrun{
-simArgs <- createSimulationArgs(nSwitchers = 500L, nCovariates = 10L, seed = 1L)
-pnuData <- simulatePnuData(simArgs)
-spArgs <- createStudyPopulationArgs(outcomeId = 1L)
-pnuData <- createStudyPopulation(pnuData, spArgs)
-pop <- dplyr::collect(pnuData$studyPopulation)
-tcpsArgs <- createTcpsArgs(
-  prior   = Cyclops::createPrior("normal", variance = 0.1),
-  control = Cyclops::createControl(noiseLevel = "silent")
-)
-pop <- fitTcps(pop, pnuData, tcpsArgs)
-Andromeda::close(pnuData)
+exposureSets <- getDbExposureSets(...)
+writeComparatorCohort(...)
+cmData    <- CohortMethod::getDbCohortMethodData(...)
+population <- CohortMethod::createStudyPopulation(cmData, ...)
+population <- fitTcps(population, cmData, exposureSets, createTcpsArgs())
+population <- CohortMethod::matchOnPs(population, ...)
 }
 
 }
@@ -61,5 +59,6 @@ comparative drug effect studies by time-conditional propensity scores.
 *Pharmacoepidemiol Drug Saf* 2017;26(4):459-468. \doi{10.1002/pds.4117}
 }
 \seealso{
-[createTcpsArgs()], [createStudyPopulation()]
+[createTcpsArgs()], [getDbExposureSets()],
+  `CohortMethod::matchOnPs()`
 }

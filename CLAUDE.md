@@ -6,9 +6,9 @@ Guidance for Claude Code when working in this repository.
 
 **PrevalentNewUser** is an OHDSI HADES R package that implements the prevalent new-user (PNU) cohort design (Suissa, Moodie & Dell'Aniello, *Pharmacoepidemiol Drug Saf* 2017;26(4):459–468) for data in the OMOP Common Data Model.
 
-It sits alongside **CohortMethod**, which remains the package for active-comparator new-user (ACNU) designs. PrevalentNewUser does **not** depend on CohortMethod at runtime.
+It complements **CohortMethod**, which implements the active-comparator new-user (ACNU) design. PrevalentNewUser depends on CohortMethod at runtime: it builds the time-conditional exposure-set risk sets and fits the TCPS, then hands off to CohortMethod for covariate extraction, matching, balance, outcome models, and export.
 
-The package reuses lower-level HADES libraries: DatabaseConnector, SqlRender, FeatureExtraction, Andromeda, Cyclops, EmpiricalCalibration, ParallelLogger and ResultModelManager.
+The package depends on: DatabaseConnector, SqlRender, CohortMethod, Cyclops, ParallelLogger.
 
 ## Terms used throughout
 
@@ -74,7 +74,7 @@ extras/                Not built into the package: plan, maintenance and simulat
 vignettes/             User documentation
 ```
 
-Planned R files, named after CohortMethod's equivalents where one exists: `PrevalentNewUser.R` (package doc and imports), `SettingsObjects.R`, `ExposureSets.R`, `DataLoadingSaving.R`, `PnuData.R`, `Simulation.R`, `StudyPopulation.R`, `Tcps.R`, `Matching.R`, `Balance.R`, `OutcomeModels.R`, `Bootstrap.R`, `RunAnalyses.R`, `Calibration.R`, `Export.R`, `ResultsDataModel.R`, `HelperFunctions.R`.
+R files: `PrevalentNewUser.R` (package doc and imports), `SettingsObjects.R` (base class only), `ExposureSets.R`, `Tcps.R`.
 
 ## Where side effects happen
 
@@ -107,7 +107,6 @@ Follow CohortMethod as the reference for style. When unsure, open the correspond
 - **Messages and logging:** `message()` for user-facing progress, `ParallelLogger::logInfo()`, `logDebug()` and `logWarn()` inside `run*()` pipelines, as CohortMethod does. Don't use `print()` or `cat()` except in `print` methods.
 - **Settings objects** are R6 classes built on an `AbstractSerializableSettings` base class, copied and adapted from CohortMethod's `R/SettingsObjects.R` (same organization and license). Each settings object has an exported `create*Args()` function, a `validate()` method using checkmate, and JSON round-tripping via `toJson()` and a `json` constructor argument.
 - **Documentation:** roxygen2 with markdown. Every exported function has `@param` for each argument, `@return`, `@details` where behaviour isn't obvious, and an `@examples` block (wrapped in `\dontrun{}` if it needs a database). Cite papers in `@references`.
-- **Data objects:** `PnuData` is an S4 class that `contains = "CovariateData"`, following `CohortMethodData`.
 - No `library()` or `require()` calls in `R/`. No `T`/`F`; use `TRUE`/`FALSE`. No `setwd()`, `options()` changes without restoring them, or writes outside the user-supplied folders.
 
 ## HADES SQL style
@@ -127,12 +126,11 @@ Follow CohortMethod's `inst/sql/*.sql` as the reference.
 
 - testthat (edition 3). Database tests use Eunomia, set up in `tests/testthat/setup.R` as in CohortMethod, and are skipped when Eunomia isn't installed.
 - Exposure-set logic is tested against a pure R reference implementation (`computeExposureSetsInR()`, built in Phase 1) on small hand-built fixtures inserted into Eunomia with `DatabaseConnector::insertTable()`. The fixture from the pitch (six patients, switchers at months 4 and 9) must be one of them.
-- Statistical steps are tested on data from `simulatePnuData()`, where the true effect is known.
+- TCPS tests use `CohortMethod::simulateCohortMethodData()` with synthetic exposure sets added.
 - Tests that take more than a few seconds go in `extras/` scripts, not in `tests/`.
 
 ## Things not to do
 
-- Don't add a runtime dependency on CohortMethod.
 - Don't copy large blocks of CohortMethod code without saying so in the step report. Small, attributed adaptations (like the settings base class) are fine; the license is the same.
 - Don't change the public API defined in the plan without raising it as an open question.
 - Don't commit.
