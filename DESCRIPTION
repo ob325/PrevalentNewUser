@@ -9,9 +9,10 @@ Authors@R: c(
   )
 Description: Implements the prevalent new-user (PNU) cohort design
     (Suissa et al. 2017 <doi:10.1002/pds.4117>) for data in the OMOP Common
-    Data Model. The PNU design allows the reference treatment group to have
-    already been exposed when index dates are defined, complementing
-    CohortMethod which implements the active-comparator new-user design.
+    Data Model. Builds time-conditional exposure-set risk sets and fits a
+    time-conditional propensity score (TCPS) via conditional logistic
+    regression. Downstream estimation (matching, balance, outcome models,
+    export) is delegated to CohortMethod.
 License: Apache License 2.0
 URL: https://ob325.github.io/PrevalentNewUser, https://github.com/ob325/PrevalentNewUser
 BugReports: https://github.com/ob325/PrevalentNewUser/issues
@@ -19,27 +20,20 @@ Depends:
     R (>= 4.2.0),
     DatabaseConnector (>= 6.0.0)
 Imports:
+    CohortMethod,
+    Cyclops (>= 3.3.0),
     SqlRender (>= 1.16.0),
-    FeatureExtraction (>= 3.5.0),
-    Andromeda (>= 0.6.0),
     ParallelLogger (>= 3.2.0),
     R6 (>= 2.5.0),
     dplyr (>= 1.1.0),
     checkmate (>= 2.0.0),
     jsonlite (>= 1.8.0),
     rlang (>= 1.0.0),
-    withr (>= 2.5.0),
-    cli (>= 3.0.0),
-    pillar (>= 1.7.0),
-    EmpiricalCalibration (>= 3.1.0),
-    methods
+    withr (>= 2.5.0)
 Suggests:
-    Cyclops (>= 3.3.0),
-    ResultModelManager (>= 0.5.0),
-    CohortMethod,
+    Andromeda,
     Eunomia,
     testthat (>= 3.0.0),
-    quarto,
     knitr,
     rmarkdown
 VignetteBuilder: knitr

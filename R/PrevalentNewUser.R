@@ -18,16 +18,12 @@
 "_PACKAGE"
 
 #' @import DatabaseConnector
-#' @import Andromeda
+#' @import CohortMethod
 #' @import dplyr
 #' @import R6
-#' @import FeatureExtraction
+#' @importFrom Cyclops createPrior createControl convertToCyclopsData fitCyclopsModel
 #' @importFrom rlang .data
-#' @importFrom stats coef confint median quantile sd
-#' @importFrom utils read.csv write.csv head tail
+#' @importFrom stats setNames predict
 #' @importFrom jsonlite toJSON fromJSON
 #' @importFrom withr with_seed
-#' @importFrom EmpiricalCalibration fitNull convertNullToErrorModel calibrateConfidenceInterval calibrateP
-#' @importFrom cli cat_line
-#' @importFrom pillar style_subtle
 NULL

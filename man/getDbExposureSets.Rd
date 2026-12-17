@@ -9,7 +9,7 @@ getDbExposureSets(
   cohortDatabaseSchema,
   cohortTable,
   targetCohortId,
-  comparatorCohortId,
+  comparatorPoolCohortId,
   tempEmulationSchema = NULL,
   exposureSetDefinition = "time"
 )
@@ -21,9 +21,12 @@ getDbExposureSets(
 
 \item{cohortTable}{Name of the cohort table (without schema prefix).}
 
-\item{targetCohortId}{(`integer(1)`) Cohort ID for treatment A.}
+\item{targetCohortId}{(`integer(1)`) Cohort ID for treatment B (the
+switchers / new treatment). Aligns with CohortMethod's `targetId`
+convention.}
 
-\item{comparatorCohortId}{(`integer(1)`) Cohort ID for treatment B (switchers).}
+\item{comparatorPoolCohortId}{(`integer(1)`) Cohort ID for treatment A
+(the reference treatment pool from which comparators are drawn).}
 
 \item{tempEmulationSchema}{Schema for temp-table emulation on databases that
 do not support native temp tables (e.g. Oracle, BigQuery). Pass `NULL`
@@ -43,6 +46,10 @@ the result as a tibble. The output schema matches [computeExposureSetsInR()].
 Observation-period eligibility is **not** checked here; that filter is
 applied in [createStudyPopulation()].
 }
+\details{
+Observation-period eligibility is **not** checked here; that filter is
+applied by `CohortMethod::createStudyPopulation()` after the TCPS step.
+}
 \examples{
 \dontrun{
 connectionDetails <- DatabaseConnector::createConnectionDetails(
@@ -51,11 +58,11 @@ connectionDetails <- DatabaseConnector::createConnectionDetails(
 )
 conn <- DatabaseConnector::connect(connectionDetails)
 es <- getDbExposureSets(
-  connection = conn,
-  cohortDatabaseSchema = "main",
-  cohortTable = "cohort",
-  targetCohortId = 1L,
-  comparatorCohortId = 2L
+  connection             = conn,
+  cohortDatabaseSchema   = "main",
+  cohortTable            = "cohort",
+  targetCohortId         = 2L,  # B-starters (switchers)
+  comparatorPoolCohortId = 1L   # A-users (comparator pool)
 )
 DatabaseConnector::disconnect(conn)
 }

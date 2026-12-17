@@ -17,9 +17,7 @@
 
 The PNU design, introduced by Suissa, Moodie & Dell'Aniello (2017), extends the classic active-comparator new-user (ACNU) design to situations where the **comparator group has already been on the reference treatment** when the index date is defined. This is common in pharmacoepidemiology: you want to compare patients who *switch* from drug A to drug B against patients who *stay* on drug A, conditioning on how long each group had been on A before the switch.
 
-`PrevalentNewUser` sits alongside [CohortMethod](https://github.com/OHDSI/CohortMethod), which implements the ACNU design. The two packages are complementary: ACNU is appropriate when treatment-naive patients are available in sufficient numbers; PNU is appropriate when the population of interest consists primarily of patients who switch after a period of established therapy.
-
-Full documentation is available at the [pkgdown site](https://ob325.github.io/PrevalentNewUser/), including a [vignette walking through a complete single-study analysis](https://ob325.github.io/PrevalentNewUser/articles/SingleStudy.html).
+`PrevalentNewUser` is a focused complement to [CohortMethod](https://github.com/OHDSI/CohortMethod). It handles the two steps unique to the PNU design — building time-conditional exposure-set risk sets and fitting the time-conditional propensity score (TCPS) — and then hands off a fully-scored population to CohortMethod for covariate extraction, matching, balance diagnostics, outcome modelling, and export.
 
 ---
 
@@ -85,52 +83,63 @@ The package uses the standard OHDSI HADES stack. You will need:
 ```r
 library(PrevalentNewUser)
 
-# 1. Describe the cohorts and study options
-cohortArgs <- createPnuCohortArgs(
-  targetCohortId     = 1,   # treatment A cohort
-  comparatorCohortId = 2,   # treatment B / switcher cohort
-  outcomeCohortId    = 3,   # outcome cohort
-  washoutPeriod      = 365  # days of prior observation required
+# 1. Build exposure sets (PNU) ------------------------------------------------
+exposureSets <- getDbExposureSets(
+  connection             = connection,
+  cohortDatabaseSchema   = "results",
+  cohortTable            = "cohort",
+  targetCohortId         = 2L,   # B-starters (switchers)
+  comparatorPoolCohortId = 1L,   # all A-users (pool)
+  exposureSetDefinition  = "time"
 )
 
-# 2. Connect to your CDM
-connectionDetails <- DatabaseConnector::createConnectionDetails(
-  dbms     = "postgresql",
-  server   = "myserver/mydb",
-  user     = "user",
-  password = "password"
-)
-
-# 3. Pull data (including covariates and exposure sets)
-covariateSettings <- FeatureExtraction::createDefaultCovariateSettings()
-
-pnuData <- getDbPnuData(
-  connectionDetails    = connectionDetails,
-  cdmDatabaseSchema    = "cdm",
+# 2. Write comparator cohort to cohort table (PNU) ----------------------------
+writeComparatorCohort(
+  connection           = connection,
   cohortDatabaseSchema = "results",
   cohortTable          = "cohort",
-  pnuCohortArgs        = cohortArgs,
-  covariateSettings    = covariateSettings
+  exposureSets         = exposureSets,
+  comparatorCohortId   = 9999L
 )
 
-# 4. Build the study population (modifies pnuData in place)
-spArgs  <- createStudyPopulationArgs(
-  outcomeId       = 3,
-  riskWindowStart = 0,
-  riskWindowEnd   = 365,
-  endAnchor       = "cohort start"
+# 3. Load CohortMethodData (CohortMethod) -------------------------------------
+cmData <- CohortMethod::getDbCohortMethodData(
+  connectionDetails    = connectionDetails,
+  cdmDatabaseSchema    = "cdm",
+  targetId             = 2L,
+  comparatorId         = 9999L,
+  covariateSettings    = FeatureExtraction::createDefaultCovariateSettings()
 )
-pnuData <- createStudyPopulation(pnuData, spArgs)
-pop     <- dplyr::collect(pnuData$studyPopulation)
 
-# 5. Fit TCPS, match, and estimate
-pop     <- fitTcps(pop, pnuData, createTcpsArgs())
-matched <- matchOnTcps(pop, createMatchingArgs(maxRatio = 4))
-result  <- fitOutcomeModel(matched, pnuData, createOutcomeModelArgs())
+# 4. Create study population (CohortMethod) -----------------------------------
+population <- CohortMethod::createStudyPopulation(
+  cohortMethodData = cmData,
+  outcomeId        = 3L,
+  riskWindowStart  = 0,
+  riskWindowEnd    = 365,
+  endAnchor        = "cohort start"
+)
 
-exp(result$logRr)   # hazard ratio
-result$ci95Lb
-result$ci95Ub
+# 5. Fit TCPS (PNU) -----------------------------------------------------------
+population <- fitTcps(
+  population      = population,
+  cohortMethodData = cmData,
+  exposureSets    = exposureSets,
+  tcpsArgs        = createTcpsArgs()
+)
+
+# 6. Everything downstream (CohortMethod) ------------------------------------
+population <- CohortMethod::matchOnPs(population, maxRatio = 4)
+balance    <- CohortMethod::computeCovariateBalance(population, cmData)
+model      <- CohortMethod::fitOutcomeModel(
+  population       = population,
+  cohortMethodData = cmData,
+  modelType        = "cox"
+)
+
+exp(model$logRr)   # hazard ratio
+model$ci95Lb
+model$ci95Ub
 ```
 
 ---
@@ -142,8 +151,9 @@ result$ci95Ub
 | Design | Active-comparator new-user (ACNU) | Prevalent new-user (PNU) |
 | Prior treatment required? | No | Yes (treatment A) |
 | Propensity score | Standard PS (unconditional logistic) | TCPS (conditional logistic, stratified by exposure set) |
-| Exposure set 0 result | Native | Equivalent to CohortMethod (tested) |
-| Runtime dependency on the other | — | No |
+| Covariate extraction | Yes | Delegated to CohortMethod |
+| Matching, balance, outcome models | Yes | Delegated to CohortMethod |
+| Runtime dependency on the other | — | Yes (CohortMethod) |
 
 ---
 

@@ -19,15 +19,15 @@
 /* Default parameter values */
 {DEFAULT @cohort_database_schema = 'main'}
 {DEFAULT @cohort_table = 'cohort'}
-{DEFAULT @target_cohort_id = 1}
-{DEFAULT @comparator_cohort_id = 2}
+{DEFAULT @target_cohort_id = 2}
+{DEFAULT @comparator_pool_cohort_id = 1}
 {DEFAULT @exposure_set_definition = 'time'}
 
 /*****************************************************************************
  * Step 1 — Switcher rows
  *
- * For each person in the comparator cohort (treatment B), compute their
- * exposure to treatment A before the B start date.
+ * For each person in the target cohort (treatment B / switchers), compute
+ * their prior exposure to treatment A before their B start date.
  *   "time"  → total days on A before B start
  *   "fills" → number of A eras (fills) started before B start
  *****************************************************************************/
@@ -56,9 +56,9 @@ INTO #switcher_sets
 FROM @cohort_database_schema.@cohort_table b
 LEFT JOIN @cohort_database_schema.@cohort_table a
   ON  a.subject_id            = b.subject_id
-  AND a.cohort_definition_id  = @target_cohort_id
+  AND a.cohort_definition_id  = @comparator_pool_cohort_id
   AND a.cohort_start_date     < b.cohort_start_date
-WHERE b.cohort_definition_id = @comparator_cohort_id
+WHERE b.cohort_definition_id = @target_cohort_id
 GROUP BY
   b.subject_id,
   b.cohort_start_date;
@@ -66,7 +66,7 @@ GROUP BY
 /*****************************************************************************
  * Step 2 — Treatment-A eras for non-switchers, with running exposure totals
  *
- * For each comparator candidate (in target cohort, not in comparator cohort),
+ * For each person in the comparator pool (treatment A) who is not a switcher,
  * compute the cumulative A-exposure at the start of each era so that a later
  * join can identify which era contains a given exposure-set value.
  *
@@ -100,11 +100,11 @@ SELECT
   }
 INTO #a_era_cumsum
 FROM @cohort_database_schema.@cohort_table a
-WHERE a.cohort_definition_id = @target_cohort_id
+WHERE a.cohort_definition_id = @comparator_pool_cohort_id
   AND a.subject_id NOT IN (
     SELECT DISTINCT b2.subject_id
     FROM @cohort_database_schema.@cohort_table b2
-    WHERE b2.cohort_definition_id = @comparator_cohort_id
+    WHERE b2.cohort_definition_id = @target_cohort_id
   );
 
 /*****************************************************************************

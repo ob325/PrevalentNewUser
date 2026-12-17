@@ -316,11 +316,11 @@ test_that("GetExposureSets.sql translates without error for all target dialects"
   )
   sql <- SqlRender::readSql(sqlFile)
   rendered <- SqlRender::render(sql,
-    cohort_database_schema = "scratch",
-    cohort_table = "cohort",
-    target_cohort_id = 1L,
-    comparator_cohort_id = 2L,
-    exposure_set_definition = "time"
+    cohort_database_schema    = "scratch",
+    cohort_table              = "cohort",
+    target_cohort_id          = 2L,
+    comparator_pool_cohort_id = 1L,
+    exposure_set_definition   = "time"
   )
   dialects <- c(
     "sql server", "postgresql", "redshift",
@@ -351,11 +351,11 @@ test_that("GetExposureSets.sql renders with fills definition without error", {
   )
   rendered <- SqlRender::render(
     SqlRender::readSql(sqlFile),
-    cohort_database_schema = "scratch",
-    cohort_table = "cohort",
-    target_cohort_id = 1L,
-    comparator_cohort_id = 2L,
-    exposure_set_definition = "fills"
+    cohort_database_schema    = "scratch",
+    cohort_table              = "cohort",
+    target_cohort_id          = 2L,
+    comparator_pool_cohort_id = 1L,
+    exposure_set_definition   = "fills"
   )
   expect_no_error(SqlRender::translate(rendered, targetDialect = "postgresql"))
 })
@@ -397,12 +397,12 @@ test_that("getDbExposureSets matches computeExposureSetsInR on six-patient fixtu
 
   # SQL result
   sqlResult <- getDbExposureSets(
-    connection = conn,
-    cohortDatabaseSchema = "main",
-    cohortTable = "cohort",
-    targetCohortId = 1L,
-    comparatorCohortId = 2L,
-    exposureSetDefinition = "time"
+    connection             = conn,
+    cohortDatabaseSchema   = "main",
+    cohortTable            = "cohort",
+    targetCohortId         = 2L,  # B cohort (switchers)
+    comparatorPoolCohortId = 1L,  # A cohort (pool)
+    exposureSetDefinition  = "time"
   )
 
   # R reference result
@@ -425,4 +425,120 @@ test_that("getDbExposureSets matches computeExposureSetsInR on six-patient fixtu
   expect_equal(sqlNorm$exposure_set, rNorm$exposure_set)
   expect_equal(sqlNorm$index_date, rNorm$index_date)
   expect_equal(sqlNorm$is_switcher, rNorm$is_switcher)
+})
+
+# ---- writeComparatorCohort: validation -------------------------------------
+
+test_that("writeComparatorCohort errors on missing required columns", {
+  skip_if(!eunomiaAvailable(), "Eunomia not installed")
+  conn <- DatabaseConnector::connect(Eunomia::getEunomiaConnectionDetails())
+  on.exit(DatabaseConnector::disconnect(conn), add = TRUE)
+
+  bad <- data.frame(person_id = "1", wrong_col = 1L)
+  expect_error(
+    writeComparatorCohort(conn, "main", "cohort", bad, 9999L),
+    regexp = "must.include"
+  )
+})
+
+test_that("writeComparatorCohort returns 0 invisibly when no comparator rows", {
+  skip_if(!eunomiaAvailable(), "Eunomia not installed")
+  conn <- DatabaseConnector::connect(Eunomia::getEunomiaConnectionDetails())
+  on.exit(DatabaseConnector::disconnect(conn), add = TRUE)
+
+  switchers_only <- data.frame(
+    person_id    = c("1", "2"),
+    exposure_set = c(120L, 270L),
+    index_date   = as.Date(c("2020-05-01", "2020-10-01")),
+    is_switcher  = c(TRUE, TRUE),
+    stringsAsFactors = FALSE
+  )
+  result <- suppressMessages(
+    writeComparatorCohort(conn, "main", "cohort", switchers_only, 9999L)
+  )
+  expect_equal(result, 0L)
+})
+
+# ---- writeComparatorCohort: behaviour (Eunomia) ----------------------------
+
+test_that("writeComparatorCohort writes correct rows for six-patient fixture", {
+  skip_if(!eunomiaAvailable(), "Eunomia not installed")
+
+  f <- makeSixPatientFixture()
+  connectionDetails <- Eunomia::getEunomiaConnectionDetails()
+  conn <- DatabaseConnector::connect(connectionDetails)
+  on.exit(DatabaseConnector::disconnect(conn), add = TRUE)
+
+  cohortData <- rbind(f$treatmentA, f$treatmentB)
+  DatabaseConnector::insertTable(
+    connection = conn, tableName = "main.cohort", data = cohortData,
+    createTable = TRUE, dropTableIfExists = TRUE
+  )
+
+  exposureSets <- getDbExposureSets(
+    connection             = conn,
+    cohortDatabaseSchema   = "main",
+    cohortTable            = "cohort",
+    targetCohortId         = 2L,
+    comparatorPoolCohortId = 1L
+  )
+
+  nWritten <- writeComparatorCohort(
+    connection           = conn,
+    cohortDatabaseSchema = "main",
+    cohortTable          = "cohort",
+    exposureSets         = exposureSets,
+    comparatorCohortId   = 9999L
+  )
+
+  # 3 comparators × 2 sets = 6 rows
+  expect_equal(nWritten, 6L)
+
+  written <- DatabaseConnector::querySql(
+    conn,
+    "SELECT cohort_definition_id, subject_id, cohort_start_date
+     FROM main.cohort
+     WHERE cohort_definition_id = 9999
+     ORDER BY subject_id, cohort_start_date;",
+    snakeCaseToCamelCase = FALSE
+  )
+
+  expect_equal(nrow(written), 6L)
+  expect_true(all(written$COHORT_DEFINITION_ID == 9999L))
+  # Persons 4, 5, 6 — each appearing twice
+  expect_setequal(written$SUBJECT_ID, c(4L, 4L, 5L, 5L, 6L, 6L))
+  # Index dates are the two switcher dates
+  expect_setequal(
+    unique(as.Date(written$COHORT_START_DATE)),
+    c(f$switch4m, f$switch9m)
+  )
+})
+
+test_that("writeComparatorCohort is idempotent (no duplicates on rerun)", {
+  skip_if(!eunomiaAvailable(), "Eunomia not installed")
+
+  f <- makeSixPatientFixture()
+  conn <- DatabaseConnector::connect(Eunomia::getEunomiaConnectionDetails())
+  on.exit(DatabaseConnector::disconnect(conn), add = TRUE)
+
+  cohortData <- rbind(f$treatmentA, f$treatmentB)
+  DatabaseConnector::insertTable(
+    connection = conn, tableName = "main.cohort", data = cohortData,
+    createTable = TRUE, dropTableIfExists = TRUE
+  )
+
+  exposureSets <- getDbExposureSets(
+    connection = conn, cohortDatabaseSchema = "main", cohortTable = "cohort",
+    targetCohortId = 2L, comparatorPoolCohortId = 1L
+  )
+
+  writeComparatorCohort(conn, "main", "cohort", exposureSets, 9999L)
+  writeComparatorCohort(conn, "main", "cohort", exposureSets, 9999L)
+
+  count <- DatabaseConnector::querySql(
+    conn,
+    "SELECT COUNT(*) AS n FROM main.cohort WHERE cohort_definition_id = 9999;",
+    snakeCaseToCamelCase = FALSE
+  )
+  expect_equal(count$N, 6L)
 })

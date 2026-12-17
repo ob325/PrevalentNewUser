@@ -168,35 +168,38 @@ createTcpsArgs <- function(prior = NULL,
 #' Fit a time-conditional propensity score model
 #'
 #' @description
-#' Fits a conditional logistic regression (CLR) stratified by `exposure_set_id`
-#' using Cyclops. The model estimates P(switch | covariates) — the probability
-#' that a person switched to treatment B given their covariate history,
-#' conditional on when they started treatment A.
+#' Fits a conditional logistic regression (CLR) stratified by exposure set
+#' using Cyclops. The exposure-set membership for each row is derived by
+#' joining `population` with `exposureSets` on
+#' (`subjectId`, `cohortStartDate`).
 #'
-#' The returned data frame has the same rows as `population` plus a
-#' `propensityScore` column containing P(treatment = 1 | covariates) estimated
-#' from the linear predictor: `ps = 1 / (1 + exp(-β'x))`. Persons whose
-#' `row_id` was downsampled out of the fitting step receive `NA`.
+#' The returned data frame is identical to `population` with an added
+#' `propensityScore` column (P(treatment = 1 | covariates) in \[0, 1\]).
+#' It can be passed directly to `CohortMethod::matchOnPs()`.
+#'
+#' `propensityScore` is `NA` for persons whose (`subjectId`,
+#' `cohortStartDate`) combination is not found in `exposureSets`, and for
+#' persons removed by optional downsampling.
 #'
 #' @details
 #' **No covariates** When the covariate table (after filtering) is empty, no
-#' model is fit; all persons receive `propensityScore = 0.5` and a message is
-#' issued.
+#' model is fit; all persons receive `propensityScore = 0.5`.
 #'
 #' **Default prior** A Laplace (LASSO) prior with 10-fold cross-validation is
-#' used when `tcpsArgs$prior` is `NULL`. A default Cyclops control (silent,
-#' `cvType = "auto"`) is used when `tcpsArgs$control` is `NULL`.
+#' used when `tcpsArgs$prior` is `NULL`.
 #'
-#' @param population A data frame from `dplyr::collect(pnuData$studyPopulation)`.
-#'   Must contain columns `row_id`, `exposure_set_id`, and `treatment`.
-#' @param pnuData A [PnuData] object providing the `covariates` and
-#'   `covariateRef` tables.
+#' @param population Data frame from `CohortMethod::createStudyPopulation()`.
+#'   Must contain columns `rowId`, `subjectId`, `cohortStartDate`, `treatment`.
+#' @param cohortMethodData A `CohortMethodData` object from
+#'   `CohortMethod::getDbCohortMethodData()`, providing covariates for the CLR.
+#' @param exposureSets Tibble from [getDbExposureSets()] with columns
+#'   `person_id`, `exposure_set`, `index_date`, `is_switcher`.
 #' @param tcpsArgs A `TcpsArgs` object from [createTcpsArgs()].
 #'
-#' @return `population` with an additional `propensityScore` column
-#'   (`numeric`, range \[0, 1\]).
+#' @return `population` with an additional `propensityScore` column.
 #'
-#' @seealso [createTcpsArgs()], [createStudyPopulation()]
+#' @seealso [createTcpsArgs()], [getDbExposureSets()],
+#'   `CohortMethod::matchOnPs()`
 #'
 #' @references
 #' Suissa S, Moodie EE, Dell'Aniello S. Prevalent new-user cohort designs for
@@ -205,59 +208,75 @@ createTcpsArgs <- function(prior = NULL,
 #'
 #' @examples
 #' \dontrun{
-#' simArgs <- createSimulationArgs(nSwitchers = 500L, nCovariates = 10L, seed = 1L)
-#' pnuData <- simulatePnuData(simArgs)
-#' spArgs <- createStudyPopulationArgs(outcomeId = 1L)
-#' pnuData <- createStudyPopulation(pnuData, spArgs)
-#' pop <- dplyr::collect(pnuData$studyPopulation)
-#' tcpsArgs <- createTcpsArgs(
-#'   prior   = Cyclops::createPrior("normal", variance = 0.1),
-#'   control = Cyclops::createControl(noiseLevel = "silent")
-#' )
-#' pop <- fitTcps(pop, pnuData, tcpsArgs)
-#' Andromeda::close(pnuData)
+#' exposureSets <- getDbExposureSets(...)
+#' writeComparatorCohort(...)
+#' cmData    <- CohortMethod::getDbCohortMethodData(...)
+#' population <- CohortMethod::createStudyPopulation(cmData, ...)
+#' population <- fitTcps(population, cmData, exposureSets, createTcpsArgs())
+#' population <- CohortMethod::matchOnPs(population, ...)
 #' }
 #'
 #' @export
-fitTcps <- function(population, pnuData, tcpsArgs) {
+fitTcps <- function(population, cohortMethodData, exposureSets, tcpsArgs) {
   errorMessages <- checkmate::makeAssertCollection()
   checkmate::assertDataFrame(population, add = errorMessages)
   checkmate::assertNames(
     names(population),
-    must.include = c("row_id", "exposure_set_id", "treatment"),
+    must.include = c("rowId", "subjectId", "cohortStartDate", "treatment"),
     add = errorMessages
   )
-  checkmate::assertClass(pnuData, "PnuData", add = errorMessages)
+  checkmate::assertClass(cohortMethodData, "CohortMethodData", add = errorMessages)
+  checkmate::assertDataFrame(exposureSets, add = errorMessages)
+  checkmate::assertNames(
+    names(exposureSets),
+    must.include = c("person_id", "exposure_set", "index_date", "is_switcher"),
+    add = errorMessages
+  )
   checkmate::assertClass(tcpsArgs, "TcpsArgs", add = errorMessages)
   checkmate::reportAssertions(collection = errorMessages)
 
-  if (!requireNamespace("Cyclops", quietly = TRUE)) {
-    stop("Package 'Cyclops' is required for fitTcps() but is not installed.")
-  }
+  # Join population with exposureSets on (subjectId, cohortStartDate) to
+  # assign exposure_set to each row
+  esLookup <- dplyr::select(exposureSets, "person_id", "exposure_set", "index_date") |>
+    dplyr::mutate(person_id = as.integer(.data$person_id))
 
-  # Collect covariates for this population only
-  rowIds <- population$row_id
-  covariates <- dplyr::collect(
-    dplyr::filter(pnuData$covariates, .data$row_id %in% rowIds)
+  pop <- dplyr::left_join(
+    population,
+    esLookup,
+    by = c("subjectId" = "person_id", "cohortStartDate" = "index_date")
   )
 
-  # Apply concept-ID inclusion/exclusion (requires covariateRef join)
+  nUnmatched <- sum(is.na(pop$exposure_set))
+  if (nUnmatched > 0L) {
+    message(sprintf(
+      "%d population row(s) could not be matched to an exposure set; propensityScore will be NA.",
+      nUnmatched
+    ))
+  }
+
+  # Collect covariates from CohortMethodData for this population
+  rowIds <- pop$rowId
+  covariates <- dplyr::collect(
+    dplyr::filter(cohortMethodData$covariates, .data$rowId %in% rowIds)
+  )
+
+  # Apply concept-ID inclusion/exclusion via covariateRef
   excl <- tcpsArgs$excludedCovariateConceptIds
   incl <- tcpsArgs$includedCovariateConceptIds
   if (length(excl) > 0L || length(incl) > 0L) {
-    covRef <- dplyr::collect(pnuData$covariateRef) |>
-      dplyr::select("covariate_id", "concept_id")
-    covariates <- dplyr::left_join(covariates, covRef, by = "covariate_id")
+    covRef <- dplyr::collect(
+      dplyr::select(cohortMethodData$covariateRef, "covariateId", "conceptId")
+    )
+    covariates <- dplyr::left_join(covariates, covRef, by = "covariateId")
     if (length(excl) > 0L) {
-      covariates <- dplyr::filter(covariates, !(.data$concept_id %in% excl))
+      covariates <- dplyr::filter(covariates, !(.data$conceptId %in% excl))
     }
     if (length(incl) > 0L) {
-      covariates <- dplyr::filter(covariates, .data$concept_id %in% incl)
+      covariates <- dplyr::filter(covariates, .data$conceptId %in% incl)
     }
-    covariates <- dplyr::select(covariates, "row_id", "covariate_id", "covariate_value")
+    covariates <- dplyr::select(covariates, "rowId", "covariateId", "covariateValue")
   }
 
-  # No covariates: return flat score
   if (nrow(covariates) == 0L) {
     message("No covariates found; propensityScore set to 0.5 for all persons.")
     population$propensityScore <- 0.5
@@ -265,21 +284,21 @@ fitTcps <- function(population, pnuData, tcpsArgs) {
   }
 
   # Optional downsampling within each arm
-  pop <- population
+  fitPop <- pop
   maxN <- tcpsArgs$maxCohortSizeForFitting
   if (!is.na(maxN) && maxN > 0L) {
-    swIdx <- which(pop$treatment == 1L)
-    coIdx <- which(pop$treatment == 0L)
+    swIdx <- which(fitPop$treatment == 1L)
+    coIdx <- which(fitPop$treatment == 0L)
     if (length(swIdx) > maxN || length(coIdx) > maxN) {
       withr::with_seed(tcpsArgs$seed, {
         if (length(swIdx) > maxN) swIdx <- sample(swIdx, maxN)
         if (length(coIdx) > maxN) coIdx <- sample(coIdx, maxN)
       })
-      pop <- pop[c(swIdx, coIdx), ]
+      fitPop <- fitPop[c(swIdx, coIdx), ]
     }
   }
 
-  # Defaults for prior / control
+  # Defaults for prior and control
   prior <- if (is.null(tcpsArgs$prior)) {
     Cyclops::createPrior("laplace", variance = 0.01, useCrossValidation = TRUE)
   } else {
@@ -294,50 +313,50 @@ fitTcps <- function(population, pnuData, tcpsArgs) {
     tcpsArgs$control
   }
 
-  # Build outcomes and covariates data frames for Cyclops CLR
-  # Cyclops CLR requires stratumId in BOTH outcomes and covariates, sorted by stratumId
+  # Exclude rows with no exposure set from CLR fitting
+  fitPop <- fitPop[!is.na(fitPop$exposure_set), ]
+
+  # Build Cyclops CLR inputs: stratumId must appear in both outcomes and
+  # covariates data frames, both sorted by stratumId
   outDf <- data.frame(
-    stratumId = as.integer(pop$exposure_set_id),
-    rowId     = as.integer(pop$row_id),
-    y         = as.integer(pop$treatment)
+    stratumId = as.integer(fitPop$exposure_set),
+    rowId     = as.integer(fitPop$rowId),
+    y         = as.integer(fitPop$treatment)
   )
   outDf <- outDf[order(outDf$stratumId), ]
 
-  # Restrict covariates to downsampled pop and add stratumId
   stratumMap <- data.frame(
-    rowId     = as.integer(pop$row_id),
-    stratumId = as.integer(pop$exposure_set_id)
+    rowId     = as.integer(fitPop$rowId),
+    stratumId = as.integer(fitPop$exposure_set)
   )
   covDf <- data.frame(
-    rowId          = as.integer(covariates$row_id),
-    covariateId    = as.numeric(covariates$covariate_id),
-    covariateValue = as.numeric(covariates$covariate_value)
+    rowId          = as.integer(covariates$rowId),
+    covariateId    = as.numeric(covariates$covariateId),
+    covariateValue = as.numeric(covariates$covariateValue)
   ) |>
     merge(stratumMap, by = "rowId") |>
     (\(d) d[order(d$stratumId), c("stratumId", "rowId", "covariateId", "covariateValue")])()
 
   cyclopsData <- Cyclops::convertToCyclopsData(
-    outcomes = outDf,
-    covariates = covDf,
-    modelType = "clr",
+    outcomes     = outDf,
+    covariates   = covDf,
+    modelType    = "clr",
     addIntercept = FALSE,
-    checkRowIds = FALSE
+    checkRowIds  = FALSE
   )
 
-  fit <- Cyclops::fitCyclopsModel(
-    cyclopsData,
-    prior   = prior,
-    control = control
-  )
+  fit <- Cyclops::fitCyclopsModel(cyclopsData, prior = prior, control = control)
 
-  # predict() returns linear predictor β'x; convert to probability
+  # predict() returns a named vector: names are rowId strings, values are
+  # the linear predictor β'x (NOT probabilities). Convert to probability.
   linearPredictor <- stats::predict(fit)
-  ps_fitted <- 1.0 / (1.0 + exp(-linearPredictor))
+  rowIds <- as.integer(names(linearPredictor))
 
-  # Map scores back to full population (NA for downsampled-out persons)
+  # Map scores back to original population (NA for excluded/unmatched persons)
   ps <- rep(NA_real_, nrow(population))
-  matchIdx <- match(pop$row_id, population$row_id)
-  ps[matchIdx] <- ps_fitted
+  matchIdx <- match(rowIds, population$rowId)
+  valid <- !is.na(matchIdx)
+  ps[matchIdx[valid]] <- 1.0 / (1.0 + exp(-linearPredictor[valid]))
 
   population$propensityScore <- ps
   population
