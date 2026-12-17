@@ -39,12 +39,6 @@ reference:
       - createTcpsArgs
       - fitTcps
 
-articles:
-  - title: "Vignettes"
-    navbar: ~
-    contents:
-      - UsingWithCohortMethod
-
 news:
   releases:
     - text: "Version 0.0.1"
