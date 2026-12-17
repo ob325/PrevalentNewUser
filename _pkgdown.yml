@@ -17,79 +17,33 @@ navbar:
   components:
     intro:
       text: "Get started"
-      href: articles/SingleStudy.html
+      href: articles/UsingWithCohortMethod.html
     hades:
       text: hadesLogo
       href: https://ohdsi.github.io/Hades
 
 reference:
-  - title: "Getting data"
+  - title: "Exposure sets"
     desc: >
-      Functions for extracting cohorts, exposure sets, and covariates from a
-      database in the OMOP Common Data Model.
+      Build time-conditional exposure-set risk sets from cohorts in the OMOP
+      CDM, and write the derived comparator cohort back to the cohort table.
     contents:
-      - getDbPnuData
       - getDbExposureSets
-      - savePnuData
-      - loadPnuData
-      - isPnuData
-      - PnuData-class
-      - summary,PnuData-method
+      - writeComparatorCohort
 
-  - title: "Simulation"
+  - title: "Time-conditional propensity score"
     desc: >
-      Functions for generating synthetic PNU study populations with a known
-      treatment effect, for testing and method development.
+      Fit a conditional logistic regression (CLR) stratified by exposure set
+      to produce a time-conditional propensity score (TCPS).
     contents:
-      - createSimulationArgs
-      - simulatePnuData
-
-  - title: "Analysis pipeline"
-    desc: >
-      Functions that implement the sequential steps of a PNU analysis.
-    contents:
-      - createStudyPopulationArgs
-      - createStudyPopulation
       - createTcpsArgs
       - fitTcps
-      - createMatchingArgs
-      - matchOnTcps
-      - createBalanceArgs
-      - computeCovariateBalance
-      - createOutcomeModelArgs
-      - fitOutcomeModel
-      - createBootstrapArgs
-      - bootstrapCi
-
-  - title: "Calibration"
-    desc: >
-      Empirical calibration of p-values and confidence intervals using
-      negative control outcomes.
-    contents:
-      - calibrateEstimates
-
-  - title: "Running multiple analyses"
-    desc: >
-      Functions for running multiple analysis variants in a single call.
-    contents:
-      - createPnuCohortArgs
-      - createPnuAnalysisArgs
-      - runPnuAnalyses
-
-  - title: "Results and export"
-    desc: >
-      Functions for exporting results to CSV and uploading to a results
-      database compatible with Strategus and OhdsiShinyAppBuilder.
-    contents:
-      - exportToCsv
-      - createResultsDataModel
-      - uploadResults
 
 articles:
   - title: "Vignettes"
     navbar: ~
     contents:
-      - SingleStudy
+      - UsingWithCohortMethod
 
 news:
   releases:
