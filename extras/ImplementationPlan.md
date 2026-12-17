@@ -221,7 +221,7 @@ added synthetically:
 
 ## Phase 3: Vignette
 
-### Step 3.1 — End-to-end walkthrough vignette [ ]
+### Step 3.1 — End-to-end walkthrough vignette [x]
 
 **File:** `vignettes/UsingWithCohortMethod.Rmd`
 
